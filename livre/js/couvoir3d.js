@@ -27,6 +27,8 @@ styles("couvoir3d", `
   box-shadow: 0 6px 18px rgba(0,0,0,.35); backdrop-filter: blur(6px); transition: transform .15s, border-color .15s; }
 .cv-etiq:hover { border-color: var(--ambre); }
 .cv-etiq b { font-family: var(--titre); font-size: 13px; color: var(--ambre); letter-spacing: .02em; }
+.cv-etiq:not(.chaud) small { display: none; }
+.cv-etiq:active { transform: translate(-50%, -100%) scale(.93); }
 .cv-etiq small { color: var(--doux); font-family: var(--mono); font-size: 11px; }
 .cv-etiq.chaud { border-color: var(--ambre); box-shadow: 0 0 0 2px rgba(242,181,68,.25), 0 0 22px rgba(242,181,68,.45); animation: cv-pulse 1.4s infinite; }
 .cv-etiq.chaud small { color: #ffe3a0; }
@@ -38,21 +40,6 @@ styles("couvoir3d", `
 .fiche-ile .chaine { display: flex; gap: 4px; flex-wrap: wrap; }
 .fiche-ile .chaine span { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.06); color: var(--doux); }
 .fiche-ile .chaine span.ici { background: rgba(242,181,68,.2); color: var(--ambre); }
-.cv-tuiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.cv-tuile { display: grid; justify-items: center; gap: 3px; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--trait); background: rgba(255,255,255,.04); color: var(--texte); font-size: 12px; text-align: center; cursor: pointer; }
-.cv-tuile:hover { border-color: var(--ambre); }
-.cv-tuile .ic { font-size: 22px; line-height: 1; }
-.cv-tuile small { color: var(--doux); font-family: var(--mono); font-size: 10.5px; }
-.cv-tuile.chaud { border-color: var(--ambre); background: rgba(242,181,68,.12); }
-.cv-tuile.chaud small { color: #ffe3a0; }
-.cv-retour { background: none; border: none; color: var(--doux); font-size: 12px; padding: 0; cursor: pointer; text-decoration: underline; }
-.cv-fete { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; }
-.cv-fete > div { text-align: center; padding: 18px 26px; border-radius: 18px; background: radial-gradient(ellipse at 50% 30%, rgba(90, 60, 20, .92), rgba(16, 12, 24, .92)); border: 1px solid var(--ambre);
-  box-shadow: 0 0 60px rgba(242,181,68,.45); animation: cv-fete 3.6s ease forwards; max-width: calc(100vw - 40px); }
-.cv-fete .etiquette { color: var(--ambre); }
-.cv-fete h2 { font-size: clamp(26px, 7vw, 40px); margin: 4px 0 6px; }
-.cv-fete p { color: var(--doux); margin: 0; font-size: 13px; }
-@keyframes cv-fete { 0% { opacity: 0; transform: scale(.6); } 12% { opacity: 1; transform: scale(1.06); } 20% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: scale(1.04); } }
 @media (max-width: 560px) { .cv-etiq { padding: 4px 8px 5px; font-size: 11px; } .cv-etiq b { font-size: 12px; } }
 `);
 
@@ -315,7 +302,7 @@ function majEtiquettes() {
   const fiche = document.querySelector(".fiche-ile");
   // Sur téléphone, la fiche ouverte suffit : on garde la cour bien visible, sans étiquettes
   if (fiche && window.innerWidth <= 560) { calque.hidden = true; return; }
-  const hud = document.getElementById("hud"), gaucheMin = hud && !document.body.classList.contains("hud-ligne") ? hud.getBoundingClientRect().right + 50 : 10, hudBas = hud ? hud.getBoundingClientRect().bottom + 24 : 0;
+  const hud = document.getElementById("hud"), gaucheMin = 40, hudBas = hud ? hud.getBoundingClientRect().bottom + 24 : 0;
   // …ni sur les boutons des îles à droite
   const choix = document.getElementById("iles-choix"), rc = choix && !choix.hidden ? choix.getBoundingClientRect() : null;
   const droiteMax = rc && rc.width && rc.width < window.innerWidth * 0.6 ? rc.left - 50 : window.innerWidth - 10;
@@ -326,15 +313,16 @@ function majEtiquettes() {
     if (quoi === "noir" && !E().oeufNoir) { const x = etiqs.get(quoi); if (x) x.hidden = true; continue; }
     let e = etiqs.get(quoi);
     if (!e) {
-      e = el("button", { class: "cv-etiq", onclick: () => ouvrirFiche(quoi) }, el("b", {}, `${ICONES[quoi]} ${NOMS[quoi].replace(" des expéditions", "")}`), el("small"));
+      e = el("button", { class: "cv-etiq", onclick: () => ouvrirFiche(quoi) }, el("b", {}, `${ICONES[quoi]} ${NOMS[quoi].replace(" des expéditions", "").replace("Livre des dragons", "Livre")}`), el("small"));
       calque.append(e); etiqs.set(quoi, e);
     }
     const w = monde(quoi);
     const p = w && versEcran(w, D.camera);
-    const ok = p && p.devant && p.y < basMax && p.y > hautMin && (p.x > gaucheMin || p.y > hudBas) && (p.x < droiteMax || (rc && p.y > rc.bottom + 30)) && p.x < window.innerWidth - 10 && ficheQuoi !== quoi;
+    const ok = p && p.devant && p.y < basMax && p.y > hautMin && p.y > hudBas && p.x > -190 && p.x < window.innerWidth + 190 && ficheQuoi !== quoi;
     e.hidden = !ok;
     if (!ok) continue;
-    place.push({ e, x: p.x, y: p.y, y0: p.y, l: (e.offsetWidth || 110) / 2 + 3, h: (e.offsetHeight || 40) + 8 });
+    const demi = (e.offsetWidth || 110) / 2 + 8, bordD = rc && p.y < rc.bottom + 30 ? Math.min(window.innerWidth, rc.left) : window.innerWidth;
+    place.push({ e, x: Math.max(demi, Math.min(bordD - demi, p.x)), y: p.y, y0: p.y, l: (e.offsetWidth || 110) / 2 + 3, h: (e.offsetHeight || 40) + 8 });
     const [txt, chaud] = etat(quoi);
     const s = e.querySelector("small"); if (s.textContent !== txt) s.textContent = txt;
     e.classList.toggle("chaud", chaud);
@@ -356,22 +344,10 @@ function majEtiquettes() {
 
 // ---------- Fiches ----------
 function sousTitre() { const c = E().oeufs.couvoir; return el("span", { class: "pil" }, `${COUVOIR[c.niveau].nom} · niveau ${c.niveau + 1}/5`); }
-function ficheResume() {
-  ficheQuoi = "resume";
-  const f = nouvelleFiche();
-  f.append(enTete(COUVOIR[E().oeufs.couvoir.niveau].nom, sousTitre()));
-  const t = el("div", { class: "cv-tuiles" });
-  for (const quoi of ["autel", "oeufs", "yboo", "chantier", "village", "livre", "quai", ...(E().oeufNoir ? ["noir"] : [])]) {
-    const [txt, chaud] = etat(quoi);
-    t.append(el("button", { class: "cv-tuile" + (chaud ? " chaud" : ""), "data-quoi": quoi, onclick: () => ouvrirFiche(quoi) }, el("span", { class: "ic" }, ICONES[quoi]), el("b", {}, NOMS[quoi].replace(" des expéditions", "").replace("Livre des dragons", "Livre")), el("small", {}, txt)));
-  }
-  f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Touche un atelier dans la cour, ou une tuile ci-dessous."), t));
-}
 export function ouvrirFiche(quoi) {
   const ctx = ctxJeuIles();
   if (!ctx) return;
   initHub(ctx);
-  if (quoi === "resume") { ficheResume(); return; }
   if (quoi === "livre") { Son.clic(); fermerFiche(); ctx.aller("livre"); return; }
   if (quoi === "chantier") { fermerFiche(); ouvrirConstruction(); return; }
   if (quoi === "autel" && E().oeufs.choix > 0) { Son.ok(); fermerFiche(); ctx.aller("couvoir", { choisir: true }); return; }
@@ -385,19 +361,19 @@ export function ouvrirFiche(quoi) {
   const D = moteurIles();
   if (D.focus !== "centre") focaliser("centre");
   const f = nouvelleFiche();
-  f.append(enTete(NOMS[quoi], sousTitre(), el("button", { class: "cv-retour", onclick: () => ouvrirFiche("resume") }, "← Couvoir")));
+  f.append(enTete(NOMS[quoi]));
   if (quoi === "noir") {
     f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Un œuf noir, froid comme la nuit. Il ne ressemble à aucun élément connu : ni feu, ni glace, ni eau. Quand on l'approche de la couveuse, elle s'éteint."),
       el("p", { class: "doux", style: { fontSize: "12px", fontStyle: "italic" } }, "Yboo : « Les anciens parlaient d'un quatrième élément, oublié de tous… Cet œuf vient peut-être de là-bas. Ici, il ne pourra jamais éclore. »"),
       el("button", { class: "btn petit", onclick: () => { Son.erreur(); toast("La couveuse refuse l'œuf noir : il ne peut pas éclore ici.", "mal"); const a = G && G.ateliers.noir; if (a) { let k = 0; const sec = setInterval(() => { a.g.rotation.z = Math.sin(k * 1.8) * 0.12 * (1 - k / 20); if (++k > 20) { clearInterval(sec); a.g.rotation.z = 0; } }, 30); } } }, "Essayer de le couver")));
   } else if (quoi === "village") {
-    f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Au niveau 2, le couvoir réveille l'île Mère : c'est elle qui gouverne ton village. Tu pourras alors construire des fermes, des entrepôts et des tours sur tes îles, et les aménager comme tu veux.")));
+    f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Agrandis l'île Mère au niveau 2 pour ouvrir ton village.")));
   } else if (quoi === "yboo") {
     f.append(blocYboo());
     const p = positionYboo();
     if (p) { const a = ATELIERS.find((x) => x.quoi === "yboo").angle; D.orbite.viser(p, window.innerWidth / window.innerHeight < 0.8 ? 8.2 : 6.4, Math.atan2(-Math.cos(a), -Math.sin(a)) + 0.28, 1.28); }
   } else if (quoi === "autel") {
-    f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Aucun œuf à choisir pour l'instant. Yboo t'en apporte, et il y en a aussi dans les expéditions, les attaques de village et la boutique. Quand un œuf t'attend, l'autel s'illumine.")));
+    f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Aucun œuf pour l'instant. Cherches-en avec le dirigeable, les attaques de village ou la boutique.")));
   } else {
     f.append(el("div", { class: "bloc fiche-couv" }, blocHub(quoi, () => ouvrirFiche(quoi))));
   }
@@ -408,9 +384,9 @@ function entrer(quoi) {
   const ctx = ctxJeuIles();
   if (!ctx) return;
   installer();
-  if (E().intro || ["oeuf1", "oeuf2", "oeuf3"].includes(etapeTuto())) { ctx.aller("couvoir", { intro: true }); return; }
+  if (E().intro || etapeTuto() === "oeuf") { ctx.aller("couvoir", { intro: true }); return; }
   focaliser("centre");
-  if (quoi) ouvrirFiche(quoi); else ficheResume();
+  if (quoi) ouvrirFiche(quoi); else fermerFiche();
 }
 extensions.couvoir = entrer;
 extensions.action.couv = (a) => {
@@ -446,13 +422,13 @@ function blocYboo() {
     el("div", { class: "info yb-statut" }, texteOeufs()));
   if (!absent) {
     b.append(el("div", { class: "actions" },
-      el("button", { class: "btn petit principal", onclick: () => { const m = mot(); dit.textContent = m; parler(m); } }, "Écouter un conseil"),
-      el("button", { class: "btn petit", onclick: () => { Son.clic(); caresser(); } }, "Le caresser"),
-      el("button", { class: "btn petit", onclick: () => { const y = ybooVivant(); if (y) y.o.hululer(); } }, "Houhou !")));
+      el("button", { class: "btn petit principal", onclick: () => { const m = mot(); dit.textContent = m; parler(m); } }, "💬 Conseil"),
+      el("button", { class: "btn petit", onclick: () => { Son.clic(); caresser(); } }, "🤚 Caresser"),
+      el("button", { class: "btn petit", onclick: () => { const y = ybooVivant(); if (y) y.o.hululer(); } }, "🦉 Houhou")));
     if (Math.random() < 0.4) { const y = ybooVivant(); if (y) y.o.hululer(); }
   }
   if (e.oeufs.reserve.length) b.append(el("div", { class: "info" }, `Œufs en attente d'une place dans la couveuse : ${e.oeufs.reserve.map((o) => (o.element === "eau" ? "Eau" : o.element === "feu" ? "Feu" : "Glace")).join(", ")}.`));
-  if (e.tuto.etape === "fini") b.append(el("div", { class: "etiquette" }, "Ses quêtes du jour"), contenuQuetes());
+  if (e.tuto.etape === "fini") b.append(contenuQuetes());
   return b;
 }
 extensions.cibleNom = (nom) => {
@@ -522,8 +498,6 @@ function update(dt) {
     else if ((ficheQuoi === "chantier" && c.chantier) || (ficheQuoi === "quai" && E().expedition)) {
       const b = fiche.querySelector(".bloc"), d = fiche.scrollTop, q = ficheQuoi;
       if (b) { b.replaceWith(el("div", { class: "bloc" }, blocHub(q, () => ouvrirFiche(q)))); fiche.scrollTop = d; }
-    } else if (ficheQuoi === "resume") {
-      fiche.querySelectorAll(".cv-tuile").forEach((b) => { const [txt, chaud] = etat(b.dataset.quoi); b.querySelector("small").textContent = txt; b.classList.toggle("chaud", chaud); });
     }
   }
 }

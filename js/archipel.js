@@ -29,11 +29,13 @@ styles("archipel", `
 .ar-etiq b { font-family: var(--titre); font-size: 13px; color: var(--c); }
 @media (max-width: 420px) { .ar-etiq { padding: 4px 8px 5px; } .ar-etiq b { font-size: 12px; } .ar-etiq small { font-size: 10px; } }
 .ar-etiq small { color: var(--doux); font-size: 10.5px; }
+.ar-etiq:not(.chaud):not(.choisi) small { display: none; } .ar-etiq.ferme b::after { content: " 🔒"; font-size: 10px; }
 .ar-etiq.ferme { filter: grayscale(.7); opacity: .85; }
 .ar-etiq.chaud { animation: ar-pulse 1.4s infinite; }
 @keyframes ar-pulse { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 40%, transparent), 0 0 22px var(--c); } }
 .ar-etiq::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); background: rgba(14,12,24,.92); border-right: 1px solid color-mix(in srgb, var(--c) 60%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--c) 60%, transparent); }
-.ar-fiche { position: fixed; z-index: 16; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 84px); width: min(440px, calc(100vw - 32px)); max-height: 52vh; overflow: auto; padding: 16px; display: grid; gap: 10px; }
+.ar-fiche { position: fixed; z-index: 16; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 84px); width: min(440px, calc(100vw - 32px)); max-height: 52vh; overflow: auto; padding: 14px 16px 16px; display: grid; gap: 10px; animation: ar-monte .28s cubic-bezier(.2,1.15,.35,1); }
+@keyframes ar-monte { from { opacity: 0; translate: 0 34px; } }
 .ar-fiche header { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .ar-fiche h3 { font-size: 22px; color: var(--c); }
 .ar-fiche .lore { margin: 0; color: var(--doux); font-size: 12px; font-style: italic; }
@@ -46,15 +48,15 @@ styles("archipel", `
 
 // Les lieux du continent : position sur la maquette, couleur, modes de combat
 export const ILES_COMBAT = [
-  { id: "arene", nom: "L'Arène", c: "#f2b544", pos: [-1, 9], modes: ["bot"], texte: "Les duels classés contre les mages de ta ligue. Chaque victoire rapporte des trophées.", lore: "Au cœur de la cité des mages, les gradins grondent chaque soir." },
-  { id: "hall", nom: "Hall de la ligue", c: "#d08aff", pos: [6, 6.5], modes: [], texte: "Ton classement, la saison en cours et son coffre, l'historique de tes combats, ta salle des trophées et ton équipe.", lore: "Les bannières des six ligues pendent sous la grande voûte." },
-  { id: "amis", nom: "Auberge des Deux Lunes", c: "#7fd6ff", pos: [-8, 6], modes: ["ami", "ligne"], texte: "Défie un ami : sur le même téléphone, ou chacun sur le sien avec un code.", lore: "On y trinque avant de croiser les souffles, entre amis." },
-  { id: "sauvage", nom: "La Forêt sauvage", c: "#8ee6a6", pos: [-8, -4], modes: ["sauvage"], texte: "Des dragons sauvages, plus faibles que les tiens : de l'expérience et des rations sans trop de risques.", lore: "Sous les grands arbres, de jeunes dragons chassent en liberté." },
-  { id: "tour", nom: "La Tour du nid", c: "#b48aff", pos: [-4, -16], modes: ["tour"], texte: "Roguelite : entre sans dragon, choisis 3 œufs et grimpe 21 étages. Au sommet, un œuf mystère UL.", lore: "Plantée sur le pic du nord, ses dragons-gardiens ne dorment jamais." },
-  { id: "villages", nom: "Les Villages volants", c: "#ff8a5a", pos: [7, -10], modes: ["village"], texte: "Un archipel de villages de mages : attaque-les, détruis leurs bâtiments et surtout leur couvoir.", lore: "Au large du nord-est, des îlots flottent au-dessus des nuages." },
-  { id: "port", nom: "Le Port des dirigeables", c: "#6fd6c8", pos: [10, -1], modes: [], texte: "Envoie tes dragons en expédition chercher des œufs, à bord des dirigeables.", lore: "Les ballons rouges partent vers les terres inconnues." },
-  { id: "legendes", nom: "Le Portail des Légendes", c: "#ffd27a", pos: [7, 13], modes: ["histoire", "village"], texte: "Le mode histoire. À chaque niveau de l'île Mère, une nouvelle quête s'ouvre : 5 étapes qui alternent duels de dragons et attaques de bases, jusqu'au chef. Tout au bout attend le boss final.", lore: "Un portail de pierre plus vieux que le continent. Ceux qui le franchissent écrivent la légende." },
-  { id: "boss", nom: "Le Volcan du dragon-roi", c: "#ff5a4a", pos: [-2, 17], modes: ["boss"], texte: "Chaque semaine, un dragon géant se réveille. Chaque combat lui retire des PV ; abats-le avant dimanche pour les meilleures récompenses.", lore: "Le sol tremble quand il respire." },
+  { id: "arene", nom: "L'Arène", c: "#f2b544", pos: [-1, 9], modes: ["bot"], texte: "Duels classés : gagne des trophées." },
+  { id: "hall", nom: "Hall de la ligue", c: "#d08aff", pos: [6, 6.5], modes: [], texte: "" },
+  { id: "amis", nom: "Auberge des Deux Lunes", c: "#7fd6ff", pos: [-8, 6], modes: ["ami", "ligne"], texte: "Défie un ami." },
+  { id: "sauvage", nom: "La Forêt sauvage", c: "#8ee6a6", pos: [-8, -4], modes: ["sauvage"], texte: "Des dragons faciles, pour gagner de l'expérience." },
+  { id: "tour", nom: "La Tour du nid", c: "#b48aff", pos: [-4, -16], modes: ["tour"], texte: "3 œufs, 21 étages, un œuf mystère au sommet." },
+  { id: "villages", nom: "Les Villages volants", c: "#ff8a5a", pos: [7, -10], modes: ["village"], texte: "Détruis leurs bases et prends le butin." },
+  { id: "port", nom: "Le Port des dirigeables", c: "#6fd6c8", pos: [10, -1], modes: [], texte: "Envoie tes dragons chercher des œufs." },
+  { id: "legendes", nom: "Le Portail des Légendes", c: "#ffd27a", pos: [7, 13], modes: ["histoire", "village"], texte: "" },
+  { id: "boss", nom: "Le Volcan du dragon-roi", c: "#ff5a4a", pos: [-2, 17], modes: ["boss"], texte: "" },
 ];
 export function lieu(id) { return ILES_COMBAT.find((l) => l.id === id); }
 
@@ -509,7 +511,7 @@ export function choisir(id) {
   if (ancienne) ancienne.remove();
   const f = el("section", { class: "ar-fiche panneau", style: { "--c": def.c } },
     el("header", {}, el("div", {}, el("h3", {}, def.nom)), el("button", { class: "fermer-fiche", "aria-label": "Fermer", onclick: () => { Son.clic(); fermerFiche(); } }, "✕")),
-    el("p", { class: "lore" }, def.lore), el("p", {}, def.texte));
+    def.texte ? el("p", { class: "doux" }, def.texte) : null);
   f.append(contenuFn ? contenuFn(id, () => choisir(id)) : el("div"));
   ui.append(f);
   f.scrollTop = defile;
@@ -529,7 +531,6 @@ export function ouvrirArchipel(ctx, racine, quandChoix, opts = {}) {
   vueEnsemble();
   A.vue.zoom = 0.7; A.vue.cible.copy(A.voulu.cible);
   ui.innerHTML = "";
-  ui.append(el("div", { class: "ar-titre" }, el("div", {}, el("div", { class: "etiquette" }, "Combat"), el("h2", {}, "Le continent des mages"))));
   calque = el("div", { class: "ar-etiqs" }); ui.append(calque); etiqs.clear();
   if (opts.lieu) setTimeout(() => choisir(opts.lieu), 50);
 }

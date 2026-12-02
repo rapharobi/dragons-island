@@ -23,10 +23,9 @@ styles("yboo", `
 .yb-dit { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 14px; background: rgba(120,100,220,.14); border: 1px solid rgba(170,150,255,.3); font-size: 13.5px; line-height: 1.5; }
 .yb-dit svg { width: 40px; height: 40px; }
 .yb-dit p { margin: 0; }
-.yb-astuce { position: fixed; z-index: 43; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 84px); width: min(440px, calc(100vw - 28px)); display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 16px; background: rgba(22, 17, 44, .95); border: 1px solid rgba(190,160,255,.5); box-shadow: 0 10px 34px rgba(0,0,0,.5); animation: entre .3s; }
-.yb-astuce svg { width: 40px; height: 40px; }
-.yb-astuce p { margin: 0; font-size: 13px; line-height: 1.45; }
-.yb-astuce button { background: none; border: 0; color: var(--doux); font-size: 18px; padding: 4px; }
+.yb-astuce { position: fixed; z-index: 43; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 84px); width: max-content; max-width: min(400px, calc(100vw - 28px)); display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: center; padding: 6px 14px 6px 8px; border-radius: 999px; cursor: pointer; background: rgba(22, 17, 44, .95); border: 1px solid rgba(190,160,255,.5); box-shadow: 0 10px 34px rgba(0,0,0,.5); animation: entre .3s; }
+.yb-astuce svg { width: 28px; height: 28px; }
+.yb-astuce p { margin: 0; font-size: 12.5px; line-height: 1.25; }
 .histoire .yb-dans { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; } .histoire .yb-dans svg { width: 50px; height: 50px; }
 body.mode-construction .yb-astuce { bottom: auto; top: calc(var(--hud) + 64px); }
 body:has(.histoire) .yb-astuce, body:has(.lia-st) .yb-astuce { display: none; }
@@ -352,9 +351,11 @@ setInterval(() => {
   const a = file.shift();
   changer((s) => { s.astuces = s.astuces || {}; s.astuces[a.id] = true; });
   const fermer = () => { clearTimeout(minuteur); if (bulle) bulle.remove(); bulle = null; };
-  bulle = el("aside", { class: "yb-astuce", role: "status", onclick: fermer }, el("span", { html: TETE }), el("p", {}, a.texte), el("button", { "aria-label": "Fermer" }, "✕"));
+  bulle = el("aside", { class: "yb-astuce", role: "status", onclick: fermer }, el("span", { html: TETE, style: { display: "grid" } }), el("p", {}, a.texte));
+  const ici = window.__jeu && window.__jeu.ecran;
+  const garde = setInterval(() => { if (!bulle || (window.__jeu && window.__jeu.ecran !== ici)) { clearInterval(garde); fermer(); } }, 250);
   document.body.append(bulle);
   Son.clic && Son.clic();
-  minuteur = setTimeout(fermer, 5000 + a.texte.length * 45);
+  minuteur = setTimeout(fermer, 2600 + a.texte.length * 28);
 }, 1500);
 export { _q };

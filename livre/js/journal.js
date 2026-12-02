@@ -73,18 +73,17 @@ export function contenuQuetes() {
   const rendu = el("div", { class: "jr" });
   const remplir = () => {
     rendu.innerHTML = "";
-    rendu.append(el("p", { class: "doux", style: { margin: 0, fontSize: "12px" } }, "Trois quêtes par jour. Elles changent à minuit."));
     for (const q of j.quetes) {
       const [, i, texte, but, , , [rec, donner]] = def(q.id);
       const fini = q.n >= but;
       rendu.append(el("div", { class: `jr-q ${fini ? "ok" : ""} ${q.pris ? "pris" : ""}` },
         el("span", { class: "i" }, i), el("b", {}, texte),
         q.pris ? el("span", { class: "doux" }, "✓") : fini ? el("button", { class: "btn principal petit", onclick: () => { changer((s) => { donner(s.ressources, s); q.pris = true; }); Son.achat(); toast(`Récompense : ${rec}`, "bon"); remplir(); majBoutons && majBoutons(); } }, "Prendre") : el("span", { class: "num doux" }, `${q.n}/${but}`),
-        el("small", {}, `Récompense : ${rec}`),
+        el("small", {}, `🎁 ${rec}`),
         el("div", { class: "jr-barre" }, el("i", { style: { width: `${Math.min(100, (q.n / but) * 100)}%` } }))));
     }
     const tout = j.quetes.every((q) => q.pris);
-    rendu.append(el("div", { class: "jr-bonus" }, `🎁 Coffre du jour (les 3 quêtes) : ${BONUS[0]} `,
+    rendu.append(el("div", { class: "jr-bonus" }, `🎁 Coffre du jour : ${BONUS[0]} `,
       j.bonus ? el("b", {}, "· pris ✓") : el("button", { class: "btn petit" + (tout ? " principal" : ""), disabled: !tout, onclick: () => { changer((s) => { BONUS[1](s.ressources, s); s.quetesJour.bonus = true; }); Son.evolution(); toast("Coffre du jour ouvert !", "bon"); remplir(); majBoutons && majBoutons(); } }, "Ouvrir")));
   };
   remplir();

@@ -117,7 +117,7 @@ export function ouvrir(c, params = {}) {
   const a = couv.animate([{ transform: "rotateY(0deg)" }, { transform: "rotateY(-18deg)", offset: 0.25 }, { transform: "rotateY(-165deg)" }], { duration: params.id ? 750 : 1150, delay: params.id ? 60 : 380, easing: "cubic-bezier(.5,.05,.3,1)", fill: "both" });
   a.onfinish = () => couv.remove();
   setTimeout(() => couv.remove(), 2200);
-  if (E().tuto.etape === "fini") astuce("livre", "Glisse le doigt pour tourner les pages. Les marque-pages t'emmènent vite : le premier range toute ta couvée.");
+  if (E().tuto.etape === "fini") astuce("livre", "Glisse le doigt pour tourner les pages.");
 }
 let retour = null;
 export function fermer() { if (racine) racine.remove(); racine = livre = null; ctx.cacherInterface(false); ctx.moteur.definirZone(null); }

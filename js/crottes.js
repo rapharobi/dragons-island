@@ -262,7 +262,7 @@ extensions.update.push(update);
 extensions.action.crotte = (a) => { if (ramasser(a.ile, a.id, "main")) toast("Crotte ramassée : +1 engrais", "bon"); };
 extensions.boutons.push(() => {
   const e = E();
-  if (!e || !e.dragons.length || (e.tuto && ["reparer", "oeuf1", "mini1", "nid1"].includes(e.tuto.etape))) return null;
+  if (!e || !e.dragons.length || (e.tuto && ["reveil", "oeuf", "combat", "nid"].includes(e.tuto.etape))) return null;
   const D = moteurIles();
   const elx = D && ["feu", "glace", "eau"].includes(D.focus) ? D.focus : null;
   const n = elx && e.crottes ? e.crottes[elx].length : 0;

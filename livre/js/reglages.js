@@ -1,6 +1,5 @@
 // Réglages : son, chrono des combats, sauvegarde.
 import { E, changer, lieuSauvegarde, reinitialiser } from "./etat.js";
-import { COUVOIR } from "./regles.js";
 import { bientot } from "./ui.js";
 import { el, styles, toast, modale } from "./ui.js";
 import { Son, reglerVolumes, initAudio } from "./son.js";
@@ -10,7 +9,10 @@ let ctxJeu = null, ui = null;
 
 styles("reglages", `
 .rg { position: fixed; z-index: 15; top: calc(var(--hud) + var(--tuto, 0px) + 8px); left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 170px); overflow: auto; padding: 18px; display: grid; gap: 14px; background: rgba(13,14,19,.92); }
-.rg h2 { font-size: 26px; }
+.rg { gap: 8px; padding: 14px; } .rg h2 { font-size: 22px; }
+.rg details.opt { padding: 0; display: block; } .rg details.opt > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px; font: 700 15px var(--titre); } .rg summary::-webkit-details-marker { display: none; }
+.rg summary small { margin-left: auto; color: var(--doux); font: 600 12px var(--corps); } .rg summary::after { content: "›"; font-size: 18px; color: var(--doux); transition: transform .2s; } .rg details[open] > summary::after { transform: rotate(90deg); }
+.rg details > .corps { display: grid; gap: 8px; padding: 0 12px 12px; animation: entre .2s; }
 .rg .opt { display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--trait); background: rgba(255,255,255,.03); }
 .rg .opt h3 { font-size: 15px; }
 .rg .opt p { margin: 0; font-size: 12px; color: var(--doux); line-height: 1.5; }
@@ -31,14 +33,19 @@ function seg(options, valeur, choisir) {
   return s;
 }
 
+let ouvert = "son";
+// Une ligne qui se déplie ; une seule ouverte à la fois
+function bloc(cle, ic, titre, etat, ...corps) {
+  const d = el("details", { class: "opt", open: ouvert === cle }, el("summary", {}, el("span", {}, ic), titre, etat ? el("small", {}, etat) : null), el("div", { class: "corps" }, ...corps));
+  d.addEventListener("toggle", () => { if (d.open) { ouvert = cle; for (const x of ui.querySelectorAll(".rg details[open]")) if (x !== d) x.open = false; } else if (ouvert === cle) ouvert = null; });
+  return d;
+}
 function rendre() {
   ui.innerHTML = "";
   const e = E();
   const r = e.reglages;
   const p = el("section", { class: "rg panneau" });
-  p.append(el("div", {}, el("div", { class: "etiquette" }, "Préférences"), el("h2", {}, "Réglages")));
-  p.append(el("div", { class: "opt" }, el("h3", {}, "Faire éclore les œufs"),
-    el("p", {}, `Un nouvel œuf arrive avec le temps (1 h, puis 2 h, 4 h… jusqu'à 24 h), puis il éclôt dans le couvoir : ${COUVOIR[0].heures} h, ou ${COUVOIR[1].heures} h pour deux œufs à la fois dans le grand couvoir. Les braises d'éclosion de la boutique font tout avancer plus vite.`)));
+  p.append(el("h2", {}, "Réglages"));
   // Volumes séparés : musique, bruitages, voix de Yboo
   const curseur = (cle, nom, appliquer) => {
     const val = Math.round((r[cle] ?? (cle === "volMusique" ? 0.6 : 1)) * 100);
@@ -47,48 +54,38 @@ function rendre() {
       oninput: (ev) => { const v = +ev.target.value / 100; aff.textContent = v ? `${Math.round(v * 100)} %` : "🔇"; r[cle] = v; appliquer(v); },
       onchange: (ev) => { const v = +ev.target.value / 100; changer((s) => { s.reglages[cle] = v; }); if (cle === "volEffets") Son.clic(); } }), aff);
   };
-  p.append(el("div", { class: "opt" }, el("h3", {}, "Volumes"),
+  p.append(bloc("son", "🔊", "Son", "",
     curseur("volMusique", "Musique", (v) => { initAudio(); reglerVolumes(r.volEffets ?? 1, v); }),
     curseur("volEffets", "Bruitages", (v) => { initAudio(); reglerVolumes(v, r.volMusique ?? 0.6); }),
-    curseur("volVoix", "Voix de Yboo", () => {})));
-  // L'appli sur l'écran d'accueil
-  const appli = el("div", { class: "opt" }, el("h3", {}, "Installer l'appli"));
-  const dejaAppli = window.matchMedia && (matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: standalone)").matches);
-  if (dejaAppli) appli.append(el("p", {}, "Tu joues déjà dans l'appli Dragon World. 🐉"));
-  else if (!window.DRAGONS_SITE) appli.append(el("p", {}, "Pour installer le jeu comme une appli, ouvre-le sur son site : rapharobi.github.io/dragons-island, puis reviens ici."),
-    el("div", { class: "seg" }, el("a", { class: "btn principal", href: "https://rapharobi.github.io/dragons-island/", target: "_blank", rel: "noopener" }, "Ouvrir le site")));
-  else {
-    appli.append(el("p", {}, "Ajoute Dragon World sur ton écran d'accueil : il s'ouvre en plein écran, comme une vraie appli, avec son icône."));
-    appli.append(el("div", { class: "seg" }, el("button", { class: "btn principal", onclick: async () => {
-      if (window.__installer) { window.__installer.prompt(); try { await window.__installer.userChoice; } catch (err) { /* */ } window.__installer = null; }
-      else modale({ titre: "Installer l'appli", contenu: "Ouvre le menu de ton navigateur (les trois points ⋮ en haut à droite sur Android, ou le bouton Partager sur iPhone), puis touche « Installer l'application » ou « Ajouter à l'écran d'accueil ».", boutons: [{ texte: "Compris", classe: "principal" }] });
-    } }, "📲 Installer Dragon World")));
-  }
-  p.append(appli);
-  p.append(el("div", { class: "opt" }, el("h3", {}, "Compte"), bientot("Connexion avec ton compte Google, sauvegarde en ligne sur tous tes appareils et récupération de ta partie.")));
-  p.append(el("div", { class: "opt" }, el("h3", {}, "Graphismes"),
-    el("p", {}, "Si le jeu rame sur ton téléphone, baisse la qualité : moins d'ombres et une image plus légère."),
-    seg([["basse", "Basse"], ["moyenne", "Moyenne"], ["haute", "Haute"]], r.qualite || "haute", (v) => { changer((s) => { s.reglages.qualite = v; }); window.__jeu.moteur.regler(v); })));
-  if (pleinEcranPossible()) p.append(el("div", { class: "opt" }, el("h3", {}, "Affichage"),
-    el("p", {}, "Le jeu prend tout l'écran du téléphone, sans la barre du navigateur."),
-    el("div", { class: "seg" }, el("button", { onclick: () => basculerPleinEcran() }, "⛶ Plein écran (activer / quitter)"))));
-  p.append(el("div", { class: "opt" }, el("h3", {}, "Temps pour choisir en combat"),
-    el("p", {}, "20 secondes dans le jeu final. Tu peux l'enlever pour tester tranquillement."),
+    curseur("volVoix", "Yboo", () => {})));
+  const q = r.qualite || "haute";
+  p.append(bloc("img", "🖼️", "Image", { basse: "Basse", moyenne: "Moyenne", haute: "Haute" }[q],
+    el("p", {}, "Si le jeu rame, baisse la qualité."),
+    seg([["basse", "Basse"], ["moyenne", "Moyenne"], ["haute", "Haute"]], q, (v) => { changer((s) => { s.reglages.qualite = v; }); window.__jeu.moteur.regler(v); }),
+    pleinEcranPossible() ? el("div", { class: "seg" }, el("button", { onclick: () => basculerPleinEcran() }, "⛶ Plein écran")) : null));
+  p.append(bloc("combat", "⚔️", "Combat", r.chrono ? `${r.chrono} s` : "Sans limite",
+    el("p", {}, "Temps pour choisir"),
     seg([[20, "20 secondes"], [40, "40 secondes"], [0, "Sans limite"]], r.chrono, (v) => changer((s) => { s.reglages.chrono = v; }))));
-  p.append(el("div", { class: "opt" }, el("h3", {}, "Sauvegarde"),
-    el("p", {}, lieuSauvegarde() === "compte" ? "Ta partie est enregistrée avec ton compte : tu la retrouves sur tes autres appareils en ouvrant ce lien." : "Ta partie est enregistrée dans ce navigateur. Si tu effaces les données du site, elle sera perdue."),
+  // L'appli sur l'écran d'accueil
+  const dejaAppli = window.matchMedia && (matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: standalone)").matches);
+  if (!dejaAppli) p.append(bloc("appli", "📲", "Installer l'appli", "",
+    !window.DRAGONS_SITE ? el("div", { class: "seg" }, el("a", { class: "btn principal", href: "https://rapharobi.github.io/dragons-island/", target: "_blank", rel: "noopener" }, "Ouvrir le site"))
+      : el("div", { class: "seg" }, el("button", { class: "btn principal", onclick: async () => {
+        if (window.__installer) { window.__installer.prompt(); try { await window.__installer.userChoice; } catch (err) { /* */ } window.__installer = null; }
+        else modale({ titre: "Installer l'appli", contenu: "Ouvre le menu de ton navigateur (⋮ sur Android, Partager sur iPhone), puis « Ajouter à l'écran d'accueil ».", boutons: [{ texte: "Compris", classe: "principal" }] });
+      } }, "Installer Dragon World"))));
+  p.append(bloc("sauve", "💾", "Sauvegarde", lieuSauvegarde() === "compte" ? "Compte" : "Ce téléphone",
     el("div", { class: "seg" },
-      el("button", { onclick: () => { const t = JSON.stringify(E()); navigator.clipboard && navigator.clipboard.writeText(t).then(() => toast("Sauvegarde copiée.", "bon"), () => toast("Copie refusée par le navigateur.", "mal")); } }, "Copier la sauvegarde"),
-      el("button", { onclick: () => modale({ titre: "Recommencer à zéro ?", contenu: "Toute la partie sera effacée : dragons, ressources, œufs et gemmes.", boutons: [{ texte: "Annuler" }, { texte: "Tout effacer", classe: "danger", action: () => { reinitialiser(); location.hash = ""; location.reload(); } }] }) }, "Recommencer à zéro"))));
+      el("button", { onclick: () => { const t = JSON.stringify(E()); navigator.clipboard && navigator.clipboard.writeText(t).then(() => toast("Sauvegarde copiée.", "bon"), () => toast("Copie refusée par le navigateur.", "mal")); } }, "Copier"),
+      el("button", { onclick: () => modale({ titre: "Recommencer à zéro ?", contenu: "Toute la partie sera effacée : dragons, ressources, œufs et gemmes.", boutons: [{ texte: "Annuler" }, { texte: "Tout effacer", classe: "danger", action: () => { reinitialiser(); location.hash = ""; location.reload(); } }] }) }, "Recommencer à zéro")),
+    bientot("connexion Google et sauvegarde en ligne.")));
   let tapes = 0;
   let admin = false; try { admin = localStorage.getItem("dw-pilote") === "1"; } catch (e) { /* stockage refusé */ }
-  if (admin) p.append(el("div", { class: "opt", style: { borderColor: "rgba(190,120,255,.5)" } }, el("h3", {}, "Pilotage du jeu"),
-    el("p", {}, "Ton poste de commande : ressources, dragons, séismes, météorites, éclipses et, avec les comptes, la modération des joueurs."),
-    el("div", { class: "seg" }, el("button", { class: "actif", onclick: () => ctxJeu.aller("pilotage") }, "Ouvrir le pilotage"))));
-  p.append(el("div", { class: "opt" }, el("h3", {}, "À propos"), el("p", { onclick: () => {
+  if (admin) p.append(el("div", { class: "seg" }, el("button", { class: "actif", onclick: () => ctxJeu.aller("pilotage") }, "🛠️ Pilotage du jeu")));
+  p.append(el("p", { class: "doux", style: { margin: "4px 0 0", fontSize: "12px", textAlign: "center" }, onclick: () => {
     if (++tapes < 7) return;
     try { localStorage.setItem("dw-pilote", "1"); } catch (e) { /* stockage refusé */ }
     toast("Pilotage débloqué.", "bon"); rendre();
-  } }, "Dragon World, bêta 0.21. Les comptes, les classements mondiaux et les attaques entre joueurs du monde entier arrivent bientôt.")));
+  } }, "Dragon World · bêta 0.22"));
   ui.append(p);
 }

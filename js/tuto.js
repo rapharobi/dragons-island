@@ -1,32 +1,35 @@
 // Tutoriel : l'histoire des mages et la prise en main (10 à 15 minutes).
 // Objectif : un dragon de chaque élément, tous au niveau 3, un premier duel contre un mage, puis le choix d'un 4e dragon.
-import { E, changer, nouveauDragon, gagnerXp, demarrerMinuteur, remplirCouvoir, noter, fixerNiveau, soignerTout } from "./etat.js";
+import { E, changer, nouveauDragon, demarrerMinuteur, noter, fixerNiveau } from "./etat.js";
 import { PAR_ID, ELEMENTS, DRAGONS, pvMax, xpSuivant } from "./regles.js";
 import { DONNEES } from "./donnees.js";
 import { el, styles, modale, toast, fermerModale } from "./ui.js";
 import { Son } from "./son.js";
-import { YBOO, TETE, parleYboo, astuce } from "./yboo.js";
+import { YBOO, TETE, parleYboo } from "./yboo.js";
+import { annonce } from "./dynamo.js";
 
 let ctx = null, bulle = null, reduite = false;
 export const MENTOR = YBOO;
 const NB_ETAPES = 12;
 
 styles("tuto", `
-.tuto-bulle { position: fixed; z-index: 30; top: calc(var(--hud) + 6px); left: 50%; transform: translateX(-50%); width: min(480px, calc(100vw - 32px)); padding: 9px 12px; display: grid; grid-template-columns: 34px 1fr; gap: 10px; background: rgba(20, 16, 30, .94); border: 1px solid rgba(190, 150, 255, .45); border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.5); animation: entre .3s; }
+.tuto-bulle { position: fixed; z-index: 30; top: calc(var(--hud) + 6px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(460px, calc(100vw - 28px)); padding: 6px 12px 6px 6px; display: flex; align-items: center; gap: 10px; background: rgba(20, 16, 30, .92); border: 1px solid rgba(190, 150, 255, .4); border-radius: 999px; box-shadow: 0 8px 26px rgba(0,0,0,.45); animation: bulle-vient .4s cubic-bezier(.2,1.4,.35,1); }
+@keyframes bulle-vient { from { opacity: 0; transform: translateX(-50%) translateY(-18px) scale(.9); } }
 .tuto-bulle.haut { bottom: auto; top: calc(var(--hud) + 46px); left: 50%; transform: translateX(-50%); }
 .tuto-bulle.reduite { grid-template-columns: 30px auto; padding: 4px 12px 4px 4px; width: auto; bottom: auto; top: calc(var(--hud) + 6px); left: auto; right: var(--bord-d); transform: none; cursor: pointer; align-items: center; gap: 8px; }
 .tuto-bulle.reduite .portrait { width: 30px; height: 30px; }
 .tuto-bulle.reduite .portrait svg { width: 27px; height: 27px; }
 .tuto-bulle .reduire { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: var(--doux); font-size: 18px; line-height: 1; padding: 2px 6px; }
-.tuto-bulle .portrait { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #c8a8ff, #4a2a8a 70%); display: grid; place-items: center; box-shadow: 0 0 18px rgba(170, 120, 255, .5); }
+.tuto-bulle .portrait { flex: none; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #c8a8ff, #4a2a8a 70%); display: grid; place-items: center; box-shadow: 0 0 18px rgba(170, 120, 255, .5); }
 .tuto-bulle .portrait svg { width: 30px; height: 30px; }
 .tuto-bulle .portrait.parle, .lia-st .tete.parle { animation: lia-parle .32s ease-in-out infinite alternate; }
 @keyframes lia-parle { from { transform: scale(1); box-shadow: 0 0 10px rgba(170,120,255,.4); } to { transform: scale(1.14); box-shadow: 0 0 26px rgba(200,160,255,.95); } }
 .tuto-bulle b { font-family: var(--titre); color: #cdb4ff; font-size: 14px; }
-.tuto-bulle p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.tuto-bulle p { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.3; min-width: 0; }
 .tuto-bulle.ouvert p { -webkit-line-clamp: unset; display: block; }
 .tuto-bulle .bas { display: flex; gap: 8px; justify-content: space-between; align-items: center; margin-top: 8px; flex-wrap: wrap; }
-.tuto-bulle .passer { background: none; border: 0; color: var(--doux); font-size: 11px; text-decoration: underline; padding: 0; }
+.tuto-bulle .passer { flex: none; background: none; border: 0; color: var(--doux); font-size: 11px; padding: 6px 0 6px 4px; opacity: .75; }
+.tuto-bulle .btn { flex: none; }
 .tuto-bulle .etape { font-size: 10px; color: var(--doux); font-family: var(--mono); }
 .lia-st { position: fixed; z-index: 44; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 78px); width: min(520px, calc(100vw - 24px)); display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 14px; background: rgba(10, 8, 18, .82); border: 1px solid rgba(190,150,255,.35); pointer-events: none; animation: entre .25s; }
 .lia-st .tete { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #c8a8ff, #4a2a8a 70%); }
@@ -56,7 +59,6 @@ body.mode-construction .tuto-bulle.reduite { top: calc(var(--hud) + 62px); }
 .choix-4 button:hover { background: color-mix(in srgb, var(--el) 16%, transparent); }
 .choix-4 button b { font-family: var(--titre); }
 .choix-4 button small { color: var(--doux); font-size: 11px; }
-@media (max-width: 560px) { .tuto-bulle { left: var(--bord-g); right: var(--bord-d); width: auto; transform: none; grid-template-columns: 30px 1fr; gap: 10px; padding: 8px 12px; max-height: 34vh; overflow: auto; } .tuto-bulle .portrait { width: 30px !important; height: 30px !important; } .tuto-bulle .portrait svg { width: 27px; height: 27px; } .tuto-bulle .bas { margin-top: 4px; } .tuto-bulle .portrait { width: 36px; height: 36px; } .tuto-bulle p { font-size: 12px; } .tuto-bulle.haut { top: calc(var(--hud) + 34px); left: var(--bord-g); right: var(--bord-d); transform: none; } .tuto-bulle.haut2 { bottom: auto; top: calc(var(--hud) + 100px); } .tuto-bulle.reduite { left: auto; right: var(--bord-d); top: calc(var(--hud) + 54px); } }
 `);
 
 styles("tuto-lia", `
@@ -73,111 +75,33 @@ const RUNE = TETE;
 const nomPremier = () => { const d = E().dragons[0]; return d ? PAR_ID[d.id].nom : "ton dragon"; };
 const tous3 = () => { const els = new Set(E().dragons.map((d) => PAR_ID[d.id].element)); return els.size >= 3; };
 
-// ---------- Le grand guide de Yboo ----------
-// De la ruine du couvoir jusqu'à la ligue : 3 œufs, 3 îles qui surgissent, des combats de plus en plus grands,
-// le village, une défense, une attaque, une expédition, puis le duel classé. Yboo laisse souffler entre les étapes.
-const dernier = () => { const l = E().dragons; return l[l.length - 1]; };
-const nomDernier = () => { const d = dernier(); return d ? PAR_ID[d.id].nom : "ton dragon"; };
-const ileDe = () => { const d = dernier(); return d ? PAR_ID[d.id].element : "feu"; };
-const nomIle = (elx) => (elx === "eau" ? "d'Eau" : elx === "feu" ? "de Feu" : "de Glace");
-const nomJoueur = () => (E().joueur && E().joueur.nom) || "mage";
-// Ce que Yboo dit de chaque dragon de départ
-const PRESENTATIONS = {
-  braisil: "Il a le sang chaud et ne recule jamais : sa flamme grandira avec lui.",
-  givrelin: "Calme et patient, il gèle ce qu'il touche. Un vrai bouclier.",
-  ondin: "Joueur et rapide, il glisse dans l'eau comme une ombre.",
-};
+// ---------- Le guide éclair de Yboo ----------
+// Quatre gestes (réveiller le couvoir, choisir un œuf, gagner un combat, bâtir un nid), puis le joueur est libre :
+// la suite est faite de missions facultatives (missions.js).
+const sansNid = () => E().dragons.find((d) => !d.nid) || E().dragons[0];
 function combattre(conf) { import("./combat.js").then((m) => m.combatGuide(ctx, conf)); }
-function recompenseIle(e) { e.ressources.brindilles += 25; e.ressources.pierres += 20; e.ressources.rations += 10; }
-function etapesIle(k) {
-  const suite = k < 3 ? `oeuf${k + 1}` : "eclore";
-  return {
-    [`oeuf${k}`]: {
-      cible: "iles", vise: () => "couvoir",
-      entree: k > 1 ? (e) => recompenseIle(e) : null,
-      texte: () => (k === 1 ? "Trois œufs dormaient sous les ruines ! Touche celui que tu veux, puis confirme : il va éclore." : `Bravo, l'île est à toi ! Il reste ${4 - k} œuf${4 - k > 1 ? "s" : ""} au couvoir : choisis le prochain.`),
-      quand: (n) => n === "ile_revelee", suite: `mini${k}`,
-    },
-    [`mini${k}`]: {
-      cible: "iles", triangle: k === 1,
-      texte: () => { const d = dernier(), src = d && PAR_ID[d.id]; const pres = src ? `Voici ${src.nom}, ${src.titre.charAt(0).toLowerCase() + src.titre.slice(1)}. ${PRESENTATIONS[d.id] || ""} ` : ""; return `${pres}Un dragon sauvage rôde sur l'île ${nomIle(ileDe())} ! ${nomDernier()} va lui montrer qui commande : un petit combat de 3 tours, contre un élément que tu bats.`; },
-      bouton: { texte: "Combattre !", action: () => combattre({ tours: 3, eux: 1, faible: true, uids: [dernier().uid], nom: "Dragon sauvage", titre: "Mini-combat · 3 tours", texte: "Choisis ton dragon, puis une posture. ATK frappe fort, DEF protège." }) },
-      quand: (n, d) => n === "combat_fini" && d && d.mode === "guide", suite: `nid${k}`,
-    },
-    [`nid${k}`]: {
-      cible: "iles",
-      vise: () => { const r = E().ressources; return r.brindilles < 20 ? "buisson" : r.pierres < 5 ? "rocher" : "dragon"; },
-      texte: () => { const r = E().ressources; return `${nomDernier()} a besoin d'un nid pour grandir. Touche un buisson, puis un rocher : il ira récolter (${Math.min(20, r.brindilles)}/20 brindilles, ${Math.min(5, r.pierres)}/5 pierres). Ensuite touche-le, puis « Construire le nid ».`; },
-      quand: (n) => n === "nid", fini: () => !!dernier() && dernier().nid >= 1, suite: `ile${k}`,
-    },
-    [`ile${k}`]: {
-      cible: "iles",
-      texte: () => `Le chef des dragons sauvages de l'île ${nomIle(ileDe())} te défie avec ${k} dragon${k > 1 ? "s" : ""} ! Vrai combat : 9 manches, ou jusqu'à ce qu'une équipe tombe.${k > 1 ? " Toute ta couvée se bat avec toi." : ""} Si tu perds, soigne-toi et recommence.`,
-      bouton: { texte: "Affronter le chef", action: () => combattre({ tours: 9, eux: k, faible: false, nom: "Chef des dragons sauvages", titre: `Île ${nomIle(ileDe())} · ${k} contre ${k}`, texte: "9 manches, ou jusqu'au K.O. de toute une équipe." }) },
-      quand: (n, d) => n === "combat_fini" && d && d.mode === "guide" && d.victoire, suite,
-    },
-  };
-}
 const ETAPES = {
-  reparer: {
+  reveil: {
     cible: "iles", vise: () => "couvoir",
-    texte: () => (E().oeufs.couvoir.reparation
-      ? "Les pierres se remettent en place… Deux minutes de travaux. Tu peux aussi tout finir maintenant avec tes gemmes : je t'en ai offert 60. Touche le couvoir."
-      : `Bienvenue sur l'île Mère, ${nomJoueur()} ! Autrefois, trois îles flottaient autour d'elle. Il ne reste que les ruines du couvoir des dragons… Touche-les pour le réparer : tu as juste assez de pierres et de brindilles.`),
-    quand: (n) => n === "reparation_finie", suite: "oeuf1",
+    texte: () => `Bienvenue ${(E().joueur && E().joueur.nom) || "mage"} ! Touche les ruines : réveille le couvoir.`,
+    quand: (n) => n === "reparation_finie", suite: "oeuf",
   },
-  ...etapesIle(1), ...etapesIle(2), ...etapesIle(3),
-  eclore: {
-    cible: "iles", vise: () => (E().oeufs.choix > 0 ? "autel" : "oeufs"),
-    entree: (e) => { recompenseIle(e); e.oeufs.choix += 2; e.ressources.braises = (e.ressources.braises || 0) + 8; },
-    texte: () => `Les trois îles sont libres ! En récompense, deux nouveaux œufs t'attendent sur l'autel du couvoir, avec 8 braises : 4 braises font éclore un œuf tout de suite dans la couveuse. Tu as ${E().dragons.length}/5 dragons.`,
-    fini: () => E().dragons.length >= 5, suite: "chantier",
+  oeuf: {
+    cible: "iles", vise: () => "couvoir",
+    texte: () => "Trois œufs t'attendent. Touche le couvoir !",
+    quand: (n) => n === "iles_revelees", suite: "combat",
   },
-  chantier: {
-    cible: "iles", vise: () => "chantier",
-    entree: (e) => { e.ressources.gemmes = (e.ressources.gemmes || 0) + 30; },
-    texte: () => { const r = E().ressources; return `Cinq dragons : l'île Mère peut grandir ! Il faut 40 brindilles (${Math.min(40, r.brindilles)}) et 40 pierres (${Math.min(40, r.pierres)}). Touche la table d'architecte, puis l'île Mère au centre du plan, et lance le chantier. Mes 30 gemmes le finiront tout de suite.`; },
-    fini: () => E().oeufs.couvoir.niveau >= 1, suite: "batir",
-  },
-  batir: {
-    cible: "iles", vise: () => "libre",
-    entree: (e) => { e.ressources.brindilles += 30; e.ressources.pierres += 40; },
-    texte: () => "Ton village s'éveille ! Touche la table d'architecte, choisis une île, puis une scierie ou une carrière et un emplacement qui brille. Elles produisent même quand tu dors.",
-    quand: (n, d) => n === "construit" && ["scierie", "carriere", "verger"].includes(d), suite: "tourd",
-  },
-  tourd: {
-    cible: "iles", vise: () => "libre",
-    entree: (e) => { e.ressources.brindilles += 20; e.ressources.pierres += 50; },
-    texte: () => "Il faut aussi défendre tout ça. Construis une tour sur le plan : la lave brûle, le givre ralentit, l'eau repousse.",
-    quand: (n, d) => n === "construit" && String(d).startsWith("tour"), suite: "defense",
-  },
-  defense: {
+  combat: {
     cible: "iles",
-    texte: () => "Attention, des pillards ont repéré ton village ! Touche-les : ta tablette les frappe et tes dragons foncent dessus.",
-    bouton: { texte: "Défendre !", action: () => import("./village.js").then((m) => m.lancerVagueGuide()) },
-    quand: (n) => n === "vague_finie", suite: "attaque",
+    texte: () => "Des dragons sauvages rôdent. Montre-leur qui veille ici !",
+    bouton: { texte: "Combattre !", action: () => combattre({ tours: 2, eux: 1, faible: true, nom: "Dragon sauvage", titre: "Premier combat", texte: "Feu bat Glace · Glace bat Eau · Eau bat Feu" }) },
+    quand: (n, d) => n === "combat_fini" && d && d.mode === "guide", suite: "nid",
   },
-  attaque: {
-    cible: "combat", viseCombat: () => "villages",
-    texte: () => "À ton tour d'attaquer ! Dans Combat, touche les Villages volants, garde ton équipe, puis lance l'assaut. Touche un bâtiment pour que tes dragons le visent ; le couvoir au centre fait gagner.",
-    quand: (n, d) => n === "attaque_finie" && d && d.victoire, suite: "expedition",
-  },
-  expedition: {
-    cible: "iles", vise: () => (E().oeufs.choix > 0 ? "autel" : E().oeufs.couvoir.slots.length ? "oeufs" : "quai"),
-    entree: (e) => { e.ressources.braises = (e.ressources.braises || 0) + 4; },
-    texte: () => `Le butin contenait un œuf ! Fais-le éclore (4 braises offertes), puis envoie le dirigeable chercher un autre œuf. Tu as ${E().dragons.length}/7 dragons.`,
-    fini: () => E().dragons.length >= 7, suite: "ligue",
-  },
-  ligue: {
-    cible: "combat", viseCombat: () => "arene",
-    entree: (e) => { const m = [...e.dragons].sort((a, b) => b.niveau - a.niveau)[0]; if (m && m.niveau < 5) fixerNiveau(m, 5); soignerTout(); },
-    texte: () => "Sept dragons, et ton meilleur atteint le niveau 5 : le duel classé s'ouvre ! Tu entres en ligue Bronze. Chaque victoire rapporte des trophées : Argent à 400, Or à 900… Va dans Combat et touche l'Arène.",
-    quand: (n, d) => n === "combat_fini" && d && d.mode === "bot", suite: "fin",
-  },
-  fin: {
-    cible: null,
-    texte: () => `Tu as tout vu, ${nomJoueur()} ! Pour la suite, il te faudra 7 dragons au niveau 5. Mes quêtes du jour t'attendent sur mon perchoir.`,
-    bouton: { texte: "Terminer le guide", action: () => terminer() },
+  nid: {
+    cible: "iles", vise: () => "dragon",
+    entree: (e) => { e.ressources.brindilles = Math.max(e.ressources.brindilles, 30); e.ressources.pierres = Math.max(e.ressources.pierres, 15); },
+    texte: () => `Touche ${PAR_ID[sansNid().id].nom} et offre-lui un nid.`,
+    quand: (n) => n === "nid", fini: () => E().dragons.some((d) => d.nid > 0), suite: "fin",
   },
 };
 
@@ -186,18 +110,18 @@ export function accueillir() {
   const champ = el("input", { type: "text", maxlength: 18, placeholder: "Ton nom de mage", style: { width: "100%", padding: "12px", borderRadius: "10px", border: "1px solid rgba(190,150,255,.5)", background: "rgba(255,255,255,.05)", color: "inherit", font: "inherit", fontSize: "16px" } });
   const valider = () => {
     const nom = String(champ.value || "").trim().slice(0, 18) || "Mage";
-    changer((e) => { e.joueur = { nom }; e.reglages.nomMage = nom; e.tuto.etape = "reparer"; });
+    changer((e) => { e.joueur = { nom }; e.reglages.nomMage = nom; e.tuto.etape = "reveil"; });
     fermerModale(); dernierParle = null; afficher();
   };
   champ.addEventListener("keydown", (e) => { if (e.key === "Enter") valider(); });
   modale({
     titre: `Je suis ${MENTOR}`,
     contenu: el("div", { style: { display: "grid", gap: "10px" } },
-      el("p", { style: { margin: 0 } }, "Houhou ! Bienvenue, voyageur du portail. Je suis le vieux hibou qui veille sur les dragons de ces îles… enfin, sur ce qu'il en reste. Comment t'appelles-tu ?"), champ),
+      el("p", { style: { margin: 0 } }, "Houhou ! Je veille sur les dragons de ces îles. Et toi, qui es-tu ?"), champ),
     boutons: [{ texte: "C'est moi !", classe: "principal", action: valider }],
     fermable: false,
   });
-  Son.hibou(); parler("Houhou ! Bienvenue, voyageur du portail. Je suis Yboo, le gardien des dragons de ces îles. Comment t'appelles-tu ?");
+  Son.hibou(); parler("Houhou ! Je suis Yboo, et toi ?", true);
   setTimeout(() => champ.focus(), 300);
 }
 
@@ -239,9 +163,10 @@ function sousTitres(texte) {
 }
 // Phrase par phrase, avec une intonation qui varie un peu : moins robotique
 let tour = 0;
-export function parler(texte) {
+export function parler(texte, discret = false) {
   if (!texte) return;
   const moi = ++tour, s = sousTitres("");
+  if (discret && st) st.style.display = "none";
   const phrases = String(texte).split(/(?<=[.!?…])\s+/).filter(Boolean);
   const fini = () => { if (moi !== tour) return; parleYboo(false); s.finir(); };
   parleYboo(true);
@@ -283,6 +208,9 @@ export function parler(texte) {
 
 // ---------- La flèche de Yboo : montre où toucher ----------
 const fleche = el("div", { class: "tuto-fleche", hidden: true, html: '<svg viewBox="0 0 40 52" aria-hidden="true"><path d="M20 50 4 28h10V2h12v26h10z" fill="#f2b544" stroke="#fff6d8" stroke-width="2.5" stroke-linejoin="round"/></svg>' });
+let temp = null;
+export function pointer(fn, ms = 6500) { temp = { fn, fin: performance.now() + ms }; }
+window.addEventListener("pointerdown", () => { if (temp && performance.now() > temp.fin - 5600) temp = null; });
 function placerFleche() {
   requestAnimationFrame(placerFleche);
   if (!fleche.isConnected) document.body.append(fleche);
@@ -298,6 +226,7 @@ function placerFleche() {
     } else if (et.vise && ctx.cibleTuto && ctx.ecran === "iles" && !document.querySelector(".fiche-ile")) p = ctx.cibleTuto(et.vise());
     else if (et.viseCombat && ctx.cibleArchipel && ctx.ecran === "combat" && !document.querySelector(".ar-fiche")) p = ctx.cibleArchipel(et.viseCombat());
   }
+  if (!p && temp) { if (performance.now() > temp.fin) temp = null; else if (!modaleOuverte) { try { p = temp.fn(); } catch (e) { temp = null; } } }
   fleche.hidden = !p;
   if (p) { fleche.style.left = Math.round(p.x) + "px"; fleche.style.top = Math.round(p.y) + "px"; }
 }
@@ -340,6 +269,7 @@ export function signaler(nom, donnee) {
   else afficher();
 }
 function aller(id) {
+  if (id === "fin") { terminer(); return; }
   reduite = false;
   changer((e) => { e.tuto.etape = id; ETAPES[id] && ETAPES[id].entree && ETAPES[id].entree(e); });
   Son.ok();
@@ -363,8 +293,9 @@ export function afficher() {
   const id = etape(), et = ETAPES[id];
   if (!et) return;
   const enCombat = ctx && ctx.ecran === "combat" && document.querySelector(".cb-haut");
-  // Pendant un combat, seulement la pastille (le conseil du combat s'affiche ailleurs)
-  if (reduite || enCombat || document.body.classList.contains("mode-construction")) {
+  // Rien par-dessus un combat ni le choix de l'œuf : l'écran parle de lui-même
+  if (enCombat || (ctx && ctx.ecran === "couvoir")) return;
+  if (reduite || document.body.classList.contains("mode-construction")) {
     bulle = el("aside", { class: "tuto-bulle reduite", role: "button", tabindex: 0, title: "Afficher le conseil", onclick: () => { reduite = false; afficher(); } },
       el("div", { class: "portrait", html: RUNE }), el("b", {}, MENTOR));
     document.body.append(bulle);
@@ -373,23 +304,14 @@ export function afficher() {
     return;
   }
   bulle = el("aside", { class: "tuto-bulle", role: "status" },
-    el("button", { class: "reduire", "aria-label": "Réduire le conseil", title: "Réduire", onclick: () => { reduite = true; afficher(); } }, "–"),
     el("div", { class: "portrait", html: RUNE }),
-    el("div", {},
-      el("b", {}, MENTOR),
-      el("button", { class: "voix", "aria-label": voixActive() ? "Couper la voix de Yboo" : "Activer la voix de Yboo", title: "Voix de Yboo", onclick: () => { basculerVoix(); afficher(); } }, voixActive() ? "🔊" : "🔇"),
-      el("p", { onclick: (ev) => ev.currentTarget.closest(".tuto-bulle").classList.toggle("ouvert") }, et.texte()),
-      el("div", { class: "bas" },
-        el("button", { class: "passer", onclick: () => modale({ titre: "Passer l'apprentissage ?", contenu: "Tu pourras retrouver toutes les règles dans le Livre.", boutons: [{ texte: "Continuer l'apprentissage" }, { texte: "Passer", classe: "danger", action: () => terminer(true) }] }) }, "Passer l'apprentissage"),
-        et.triangle ? el("button", { class: "btn petit", onclick: () => montrerTriangle() }, "Le triangle des éléments") : null,
-        et.bouton ? el("button", { class: "btn principal petit", onclick: et.bouton.action }, et.bouton.texte) : null),
-    ),
-  );
+    el("p", {}, et.texte()),
+    et.bouton ? el("button", { class: "btn principal petit", onclick: et.bouton.action }, et.bouton.texte) : null,
+    el("button", { class: "passer", onclick: () => terminer(true) }, "Passer"));
   document.body.append(bulle);
   reserver();
   if (et.cible && (!ctx || ctx.ecran !== et.cible)) document.querySelector(`#nav a[href="#${et.cible}"]`)?.classList.add("tuto-cible");
-  if (dernierParle !== id) { dernierParle = id; parler(et.texte()); }
-  if (et.triangle && ctx && ctx.ecran === "combat" && !E().tuto.triangleVu) { changer((e) => { e.tuto.triangleVu = true; }); setTimeout(montrerTriangle, 400); }
+  if (dernierParle !== id) { dernierParle = id; parler(et.texte(), true); }
 }
 export function cacherBulle(c) { if (bulle) bulle.hidden = c; reserver(); }
 
@@ -400,11 +322,17 @@ export function conseilCombat() {
 }
 
 function terminer(passe = false) {
-  changer((e) => { e.tuto.etape = "fini"; demarrerMinuteur(); noter(passe ? "Apprentissage passé." : "Apprentissage terminé."); });
+  changer((e) => {
+    e.tuto.etape = "fini"; e.intro = false; e.oeufs.couvoir.ruine = false;
+    // On passe le guide ? Les trois premiers dragons et les trois îles sont offerts quand même
+    for (const id of ["braisil", "givrelin", "ondin"]) if (e.dragons.length < 3 && !e.dragons.some((d) => PAR_ID[d.id].element === PAR_ID[id].element)) nouveauDragon(id);
+    e.ilesVisibles = null; e.missions = e.missions || { i: 0, n: 0 };
+    demarrerMinuteur(); noter(passe ? "Apprentissage passé." : "Apprentissage terminé.");
+  });
+  if (passe && ctx) ctx.aller("iles");
   afficher();
-  if (!passe) { Son.victoire(); toast("Le portail restera ouvert. Houhou, bonne chance, mage !", "bon"); }
+  if (!passe) { Son.victoire(); annonce("À toi de jouer !", "Suis la pastille dorée quand tu veux", { confettis: true, duree: 1900 }); parler("À toi de jouer, mage ! Houhou !", true); }
   if (ctx) ctx.majHud();
-  astuce("perchoir", "Je reste sur mon perchoir, dans la cour. Touche ma petite tête en haut à droite : mes quêtes du jour t'y attendent.");
 }
 
 // ---------- Histoire d'ouverture ----------

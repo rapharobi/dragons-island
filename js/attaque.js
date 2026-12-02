@@ -628,7 +628,7 @@ function finAttaque(retraite = false) {
   });
   historiser("attaque", `${A.nom} · ${pct} % ${"★".repeat(etoiles)}`, victoire ? "victoire" : "defaite", { revanche: A.compo || A.bastion ? null : { nom: A.nom, niveau: A.n } });
   if (victoire) Son.victoire(); else Son.defaite();
-  import("./tuto.js").then((m) => m.signaler("attaque_village", { victoire }));
+  import("./tuto.js").then((m) => m.signaler(A && A.bastion ? "bastion" : "attaque_village", { victoire }));
   for (const u of A.unites) if (u.pv > 0) u.anim.jouer(victoire ? "joie" : "repos");
   const apres = A.opts.apres;
   if (A.plateau) A.plateau.remove();

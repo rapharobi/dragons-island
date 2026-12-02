@@ -72,6 +72,7 @@ export async function charger() {
   let local = null;
   try { const t = localStorage.getItem(CLE); local = t ? JSON.parse(t) : null; } catch (e) { local = null; }
   etat = local ? migrer(local) : nouvellePartie();
+  if (etat.donnerStarters) { delete etat.donnerStarters; for (const id of ["braisil", "givrelin", "ondin"]) if (!etat.dragons.some((d) => PAR_ID[d.id].element === PAR_ID[id].element)) nouveauDragon(id); }
   mettreAJour();
   synchroniserCompte(local);
   return etat;
@@ -108,6 +109,12 @@ function migrer(o) {
   for (const k of Object.keys(base.reglages)) if (o.reglages[k] === undefined) o.reglages[k] = base.reglages[k];
   if (!o.sources) o.sources = base.sources;
   if (!o.tuto || o.tuto.etape === undefined) o.tuto = { etape: o.intro ? "histoire" : "fini" };
+  // Bêta 0.22 : le guide tient en quatre gestes ; qui était au milieu de l'ancien est libéré
+  if (!["nom", "histoire", "reveil", "oeuf", "combat", "nid", "fini"].includes(o.tuto.etape)) {
+    const debut = !o.dragons.length;
+    o.tuto = { etape: debut ? "reveil" : "fini" };
+    if (!debut) { o.ilesVisibles = null; o.intro = false; o.oeufs.couvoir.ruine = false; o.oeufs.couvoir.reparation = null; o.donnerStarters = true; }
+  }
   // Bêta 0.10 : plus de podomètre, les œufs éclosent avec le temps. On garde l'avancement déjà fait.
   if (o.reglages.mode !== "temps") {
     const maintenantO = Date.now() + (o.decalage || 0);

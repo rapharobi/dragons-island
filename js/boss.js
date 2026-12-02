@@ -55,17 +55,17 @@ export function infliger(n) {
   });
   return gains;
 }
-export function blocBoss(lancer) {
+export function blocBoss(lancer, cout = 0) {
   const B = boss();
   const fait = 1 - B.pv / B.max;
   const b = el("div", { class: "bs" },
     el("div", { class: "bs-tete" }, el("b", {}, nomBoss()), el("span", { class: "num doux" }, `niv. ${B.niveau}`)),
     barre(B.pv, B.max, "pv"),
-    el("div", { class: "doux", style: { fontSize: "12px" } }, B.pv > 0 ? `${B.pv.toLocaleString("fr-FR")} / ${B.max.toLocaleString("fr-FR")} PV · il repart dans ${fmtDuree(resteSemaine())} · ${B.combats} combat${B.combats > 1 ? "s" : ""} cette semaine` : `Abattu cette semaine ! ${NOM_ROI} se relèvera lundi, plus fort.`));
+    el("div", { class: "doux", style: { fontSize: "12px" } }, B.pv > 0 ? `${B.pv.toLocaleString("fr-FR")} PV · repart dans ${fmtDuree(resteSemaine())}` : `Abattu cette semaine ! ${NOM_ROI} se relèvera lundi, plus fort.`));
   const pal = el("div", { class: "bs-pal" });
   PALIERS.forEach((p, i) => pal.append(el("div", { class: B.paliers.includes(i) ? "ok" : "" }, el("span", {}, `${B.paliers.includes(i) ? "✓" : "○"} ${Math.round(p.k * 100)} %`), el("span", {}, p.texte))));
-  b.append(pal);
-  b.append(el("p", { class: "doux", style: { margin: 0, fontSize: "12px" } }, "Il a trois têtes et change d'élément à chaque tour, selon un motif différent à chaque combat. Observe, devine, frappe avec l'élément qui le bat."));
-  if (B.pv > 0) b.append(el("button", { class: "btn principal", onclick: lancer }, `Affronter le dragon-roi (${Math.round(fait * 100)} % abattu)`));
+  const suivant = PALIERS.findIndex((p, i) => !B.paliers.includes(i));
+  if (suivant >= 0) b.append(el("div", { class: "doux", style: { fontSize: "13px" } }, `🎁 à ${Math.round(PALIERS[suivant].k * 100)} % : ${PALIERS[suivant].texte}`));
+  if (B.pv > 0) b.append(el("button", { class: "btn principal lieu-go", onclick: lancer }, "L'affronter", cout ? el("span", { class: "cout" }, icone("energie"), cout) : null));
   return b;
 }

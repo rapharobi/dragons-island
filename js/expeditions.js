@@ -7,7 +7,7 @@ import { Son } from "./son.js";
 
 const H = 3600e3;
 // Toujours 3 h (pendant le guide : quelques minutes). Le port des dirigeables s'améliore pour envoyer plus de dragons.
-export function dureeExpedition(nb, rapide = false) { return rapide ? 6 * 60e3 : 3 * H; }
+export function dureeExpedition(nb, rapide = false) { return rapide ? 60e3 : 3 * H; }
 export const NIVEAU_EXPEDITION = 5;
 export const PORT = [null, { places: 1 }, { places: 2, cout: { brindilles: 150, pierres: 150, obsidienne: 20, givrite: 20, corail: 20 } }, { places: 3, cout: { brindilles: 400, pierres: 400, obsidienne: 50, givrite: 50, corail: 50, coeurs: 1 } }];
 export const niveauPort = () => (E().port && E().port.niveau) || 1;
@@ -26,7 +26,7 @@ function retour(s) {
   if (oeuf) { s.oeufs.choix += 1; gains.oeuf = 1; }
   else { const t = Math.random(); if (t < 0.4) { gains.gemmes = 10 + Math.floor(Math.random() * 16); r.gemmes = (r.gemmes || 0) + gains.gemmes; } else if (t < 0.7) { gains.braises = 2 + Math.floor(Math.random() * 3); r.braises = (r.braises || 0) + gains.braises; } else { const m = ["obsidienne", "givrite", "corail"][Math.floor(Math.random() * 3)]; gains[m] = 10 + Math.floor(Math.random() * 15); r[m] += gains[m]; } }
   for (const d of s.dragons) if (d.expedition) delete d.expedition;
-  s.expedition = null;
+  s.expedition = null; s.expeditionsFaites = (s.expeditionsFaites || 0) + 1;
   noter(oeuf ? "Expédition revenue avec un œuf !" : "Expédition revenue avec du butin.");
   return gains;
 }
@@ -59,7 +59,7 @@ export function blocExpedition(rendre, rapide = false) {
   }
   if (!portOuvert() && !rapide) { b.append(el("div", { class: "doux", style: { fontSize: "12px" } }, "Le port des dirigeables ouvre quand le couvoir atteint le niveau 2.")); return b; }
   const places = rapide ? 1 : PORT[niveauPort()].places;
-  b.append(el("div", { class: "doux", style: { fontSize: "12px" } }, `Envoie ${places > 1 ? `jusqu'à ${places} dragons` : "un dragon"} de niveau ${NIVEAU_EXPEDITION} ou plus explorer les terres inconnues : ${rapide ? "pour cette première fois, quelques minutes suffisent, et un œuf est garanti." : "3 h de voyage. Ils reviennent avec du butin et, parfois, un œuf (plus de chances à plusieurs)."} Ils ne peuvent pas combattre pendant ce temps.`));
+  b.append(el("div", { class: "doux", style: { fontSize: "12px" } }, rapide ? "Un œuf garanti, en une minute !" : `${places > 1 ? `1 à ${places} dragons` : "Un dragon"} niveau ${NIVEAU_EXPEDITION}+ · 3 h · butin, et parfois un œuf`));
   const liste = el("div", { style: { display: "flex", gap: "5px", flexWrap: "wrap" } });
   for (const u of [...choisis]) if (!e.dragons.some((d) => d.uid === u && !d.chantier)) choisis.delete(u);
   for (const d of e.dragons) {

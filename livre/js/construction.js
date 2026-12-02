@@ -89,7 +89,7 @@ export function ouvrirConstruction(lieu = "tout") {
   aller(lieu);
   afficherTuto();
   signaler("construction_ouverte");
-  astuce("plan", "Voici le plan. Un doigt pour glisser, deux pour zoomer et tourner. Touche une île pour y bâtir, ou l'île Mère pour la faire grandir.");
+  astuce("plan", "Un doigt pour glisser, deux pour zoomer.");
 }
 export function fermerConstruction() {
   if (!S.actif) return;
@@ -201,11 +201,11 @@ function panneauPlan() {
   const nh = niveauHotel();
   const chip = (lieu, sous) => el("button", { class: "cs-chip", style: { "--c": COUL[lieu] }, onclick: () => { Son.clic(); aller(lieu); } }, el("b", { class: lieu === "centre" ? "" : `avec-logo ${lieu}` }, NOM_ILE[lieu]), el("small", {}, sous));
   dom.bas.append(
-    el("p", {}, villageOuvert() ? "Touche une île pour y construire, ou l'île Mère au centre pour l'améliorer." : "Améliore d'abord l'île Mère : au niveau 2, tu pourras bâtir sur tes trois îles."),
+    ...(villageOuvert() ? [] : [el("p", {}, "Île Mère au niveau 2 pour bâtir ici.")]),
     el("div", { class: "cs-chips" },
       chip("centre", `Niveau ${nh}/5${!manqueChantier() && !E().oeufs.couvoir.chantier ? " · prête à grandir !" : ""}`),
       ...["feu", "glace", "eau"].map((x) => chip(x, villageOuvert() ? `${nbBats(x)} bâtiment${nbBats(x) > 1 ? "s" : ""} · ${nbLibres(x)} places` : "île Mère niveau 2"))),
-    el("p", { style: { fontSize: "12px" } }, `Tes entrepôts gardent ${capacite("brindilles")} de chaque ressource. Jusqu'à ${nh} bâtiment${nh > 1 ? "s" : ""} de chaque sorte, niveau ${nh} maximum.`));
+    el("p", { style: { fontSize: "12px" } }, `Stock max ${capacite("brindilles")} · ${nh} de chaque bâtiment · niveau ${nh} max`));
 }
 function panneauIleMere() {
   dom.bas.append(el("div", { class: "cs-tete" }, el("b", {}, COUVOIR[E().oeufs.couvoir.niveau].nom)), blocHub("chantier", () => rendre()));
@@ -227,10 +227,10 @@ function panneauIle(elx) {
     dom.bas.append(el("div", { class: "cs-actions" },
       S.place ? el("button", { class: "btn principal", disabled: !ok, onclick: () => { const t = S.type, p = S.place; S.type = S.place = null; enleverFantome(); if (construireIci({ bat: t, place: p, ile: elx }, true)) { const b = [...V.objets.values()].find((o) => o.b.place === p); S.uid = b ? b.b.uid : null; } rendre(); } }, ok ? `Construire : ${BATIMENTS[S.type].nom}` : "Il manque des ressources")
         : el("p", {}, "Touche un emplacement qui brille sur l'île.")));
-  } else dom.bas.append(el("p", {}, S.place ? "Choisis un bâtiment pour cet emplacement." : `Choisis un bâtiment, ou touche un emplacement qui brille. Touche un bâtiment pour l'améliorer (${nh > 1 ? "jusqu'au" : "au"} niveau ${nh}).`));
+  } else dom.bas.append(el("p", {}, S.place ? "Choisis un bâtiment." : "Touche un emplacement qui brille."));
 }
 function panneauDeplacer() {
-  dom.bas.append(el("div", { class: "cs-tete" }, el("b", {}, "Déplacer"), el("button", { class: "btn principal petit", onclick: () => { Son.ok(); S.deplacer = false; amenager(false); rendre(); } }, "Terminé")), el("p", {}, "Glisse un bâtiment avec le doigt pour le poser ailleurs sur son île."));
+  dom.bas.append(el("div", { class: "cs-tete" }, el("b", {}, "Déplacer"), el("button", { class: "btn principal petit", onclick: () => { Son.ok(); S.deplacer = false; amenager(false); rendre(); } }, "Terminé")), el("p", {}, "Glisse un bâtiment avec le doigt."));
 }
 function panneauBatiment() {
   const o = V.objets.get(S.uid), b = o.b, d = BATIMENTS[b.type], nh = niveauHotel(), suiv = b.niveau + 1, peut = b.niveau < nh && b.niveau < 5;

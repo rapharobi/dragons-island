@@ -113,10 +113,8 @@ export function ouvrirMage() {
         el("span", { class: "doux", style: { fontSize: "12px" } }, n < NIVEAU_MAGE_MAX ? `Encore ${Math.max(0, haut - p)} points pour le niveau ${n + 1}` : "Tu as atteint le sommet !"))),
       el("div", { style: { display: "grid", gap: "7px" } }, el("div", { class: "etiquette" }, "Comment grandir"),
         ...detailPoints().map(([nom, v, m]) => el("div", { class: "mg-l" }, el("span", {}, nom), el("small", {}, `${v}/${m}`), barre(v, m, "")))),
-      el("div", {}, el("div", { class: "etiquette", style: { marginBottom: "5px" } }, "Les 21 niveaux"), liste),
-      el("p", { class: "doux", style: { margin: 0, fontSize: "12px" } }, "Le niveau 21 demande les 21 espèces au niveau 20 avec leur nid unique, l'île Mère, les sources et tous les bâtiments au maximum. Les villages que tu attaques ont le même niveau de mage que toi.")),
+      el("details", {}, el("summary", { class: "etiquette", style: { cursor: "pointer", padding: "6px 0" } }, "Récompenses des 21 niveaux"), liste)),
     boutons: [{ texte: "Fermer" }],
   });
-  const ici = liste.querySelector(".ici"); if (ici) liste.scrollTop = ici.offsetTop - liste.offsetTop - 40;
 }
 export { icone };

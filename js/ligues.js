@@ -111,7 +111,7 @@ styles("ligues", `
 .lg-ligne.moi { background: rgba(242,181,68,.16); color: var(--ambre); font-weight: 700; }
 .lg-ligne .num { text-align: right; }
 `);
-export function blocLigue() {
+export function blocLigue(avecListe = true) {
   const t = trophees(), i = ligueDe(t), l = LIGUES[i];
   const suivant = LIGUES[i + 1];
   const moi = E().reglages.nomMage || E().joueur?.nom || "Toi";
@@ -125,5 +125,5 @@ export function blocLigue() {
   return el("div", { class: "lg" },
     el("div", { class: "lg-tete" }, el("div", { class: "lg-blason", style: { background: l.couleur } }, l.nom.slice(0, 2).toUpperCase()),
       el("div", {}, el("b", {}, nomRang(t)), el("small", {}, `🏆 ${t} trophées · ${rang}e sur ${autour.length}${suivant ? ` · ${suivant.nom} à ${suivant.min}` : ""}`))),
-    liste);
+    avecListe ? liste : null);
 }

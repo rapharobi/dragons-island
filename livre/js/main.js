@@ -7,6 +7,7 @@ import { niveauMage, ouvrirMage, verifierMage } from "./mage.js";
 import { astuce } from "./yboo.js";
 import { initAudio, Musique, reglerVolumes, Son } from "./son.js";
 import { el, icone, toast, modale } from "./ui.js";
+import { gain, iris } from "./dynamo.js";
 import { ecranAccueil } from "./portail.js";
 import * as Iles from "./iles.js";
 import * as Couvoir from "./couvoir.js";
@@ -18,6 +19,7 @@ import * as Pilotage from "./pilotage.js";
 import "./logos.js";
 import "./village.js";
 import "./construction.js";
+import "./missions.js";
 import "./couvoir3d.js";
 import "./journal.js";
 import { verifierRecits } from "./recit.js";
@@ -26,6 +28,7 @@ import { verifierRaids, lancerAttaque } from "./attaque.js";
 import { initTuto, histoire, afficher as afficherTuto, etape as etapeTuto, accueillir, signaler } from "./tuto.js";
 
 enregistrerElements(DRAGONS);
+window.__element = (id) => (DRAGONS.find((d) => d.id === id) || {}).element;
 
 const ECRANS = { iles: Iles, couvoir: Couvoir, combat: Combat, boutique: Boutique, reglages: Reglages, pilotage: Pilotage, livre: Livre };
 const NAV = [["iles", "Îles"], ["combat", "Combat"], ["boutique", "Boutique"], ["reglages", "Réglages"]];
@@ -39,6 +42,8 @@ const ctx = {
     if (nom === "couvoir" && !Couvoir.ceremonie(params || {})) { nom = "iles"; params = { couvoir: true }; }
     if (ctx.ecran && ECRANS[ctx.ecran].fermer) ECRANS[ctx.ecran].fermer();
     document.getElementById("ecran").innerHTML = "";
+    if (ctx.ecran && ctx.ecran !== nom) iris();
+    fermerSac();
     ctx.ecran = nom;
     document.body.classList.toggle("ecran-iles", nom === "iles");
     majHud();
@@ -68,11 +73,8 @@ function majNav() {
   nav.innerHTML = "";
   const e = E();
   for (const [id, nom] of NAV) {
-    const a = el("a", { href: "#" + id, class: ctx.ecran === id ? "actif" : "", onclick: (ev) => { ev.preventDefault(); Son.clic(); ctx.aller(id); } }, icone(id), nom);
-    if (id === "couvoir") {
-      const n = e.oeufs.choix + e.oeufs.couvoir.slots.filter((s) => s.pret).length;
-      if (e.oeufs.choix > 0) a.append(el("span", { class: "pastille" }, e.oeufs.choix));
-    }
+    const a = el("a", { href: "#" + id, title: nom, class: ctx.ecran === id ? "actif" : "", onclick: (ev) => { ev.preventDefault(); Son.clic(); ctx.aller(id); } }, icone(id), el("span", { class: "nom" }, nom));
+    if (id === "iles" && e.oeufs.choix > 0 && ctx.ecran !== id) a.append(el("span", { class: "pastille" }, e.oeufs.choix));
     nav.append(a);
   }
 }
@@ -82,23 +84,6 @@ function codeDuel() { const m = /^#duel-([a-z0-9]{4})$/i.exec(location.hash || "
 
 let dernierChoix = -1;
 let dernieres = null;
-const jaillis = {};
-function jaillir(k, d) {
-  const puce = document.querySelector(`#hud .puce[data-res="${k}"]`);
-  if (!puce || puce.offsetParent === null || document.getElementById("hud").hidden) return;
-  let f = jaillis[k];
-  if (f && f.isConnected) f._v += d; else { f = el("div", { class: "gain" }); document.body.append(f); f._v = d; jaillis[k] = f; }
-  f.textContent = (f._v > 0 ? "+" : "−") + Math.abs(f._v).toLocaleString("fr-FR");
-  f.classList.toggle("perte", f._v < 0);
-  const r = puce.getBoundingClientRect();
-  const colonne = document.body.classList.contains("ecran-iles") && !document.body.classList.contains("hud-ligne");
-  f.classList.toggle("dessous", !colonne);
-  f.style.left = Math.round(colonne ? r.right + 8 : r.left + r.width / 2) + "px";
-  f.style.top = Math.round(colonne ? r.top + r.height / 2 : r.bottom + 2) + "px";
-  f.style.animation = "none"; void f.offsetWidth; f.style.animation = "";
-  puce.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 380 });
-  clearTimeout(f._t); f._t = setTimeout(() => { f.remove(); }, 1900);
-}
 const PUCES = [["rations", "Rations"], ["brindilles", "Brindilles"], ["pierres", "Pierres"], ["obsidienne", "Obsidienne (île de Feu)"], ["givrite", "Givrite (île de Glace)"], ["corail", "Corail (île d'Eau)"], ["coeurs", "Cœurs de dragon"], ["rations_feu", "Piments de lave"], ["rations_glace", "Baies de givre"], ["rations_eau", "Poissons des abysses"], ["braises", "Braises d'éclosion"]];
 // À quoi sert chaque ressource (MATERIAUX dit déjà comment on l'obtient)
 const USAGES = {
@@ -134,6 +119,20 @@ function infoRessource(k) {
     boutons: [{ texte: "Fermer" }, { texte: k === "gemmes" ? "Acheter des gemmes" : "En acheter à la boutique", classe: "principal", action: () => ctx.aller("boutique", { voir: k }) }],
   });
 }
+// ---------- Le sac : toutes les ressources, seulement quand on le demande ----------
+let sac = null;
+function fermerSac() { if (sac) { sac.remove(); sac = null; } }
+function ouvrirSac() {
+  if (sac) { fermerSac(); return; }
+  Son.glisse();
+  const e = E();
+  const boite = el("div", { class: "sac" }, ...PUCES.filter(([k]) => e.resVues.includes(k)).map(([k, titre]) => {
+    const q = e.ressources[k] || 0, c = capacite(k);
+    return el("button", { class: plein(k) ? "pleine" : "", "aria-label": titre, onclick: (ev) => { ev.stopPropagation(); Son.clic(); fermerSac(); infoRessource(k); } }, icone(k), el("b", {}, q.toLocaleString("fr-FR")), el("small", {}, titre.replace(/ \(.*/, "").replace(" de dragon", "").replace(" d'éclosion", "").replace(" de lave", "").replace(" de givre", "").replace(" des abysses", "")), el("i", { style: { width: Math.min(100, (q / c) * 100) + "%" } }));
+  }));
+  sac = el("div", { class: "sac-voile", onclick: () => fermerSac() }, boite);
+  document.body.append(sac);
+}
 function majHud() {
   const e = E();
   if (!e) return;
@@ -144,20 +143,25 @@ function majHud() {
   // Une ressource n'apparaît qu'après avoir été obtenue une première fois
   e.resVues = e.resVues || [];
   for (const k of Object.keys(r)) if (r[k] > 0 && !e.resVues.includes(k)) e.resVues.push(k);
-  const vue = (k) => e.resVues.includes(k);
-  hud.innerHTML = "";
-  hud.append(
-    el("div", { class: "logo" }, "Dragon World", el("small", {}, "bêta 0.12")),
-    el("div", { class: "ressources" },
-      e.tuto.etape === "fini" && el("span", { class: "puce mage", title: "Ton niveau de mage", role: "button", onclick: () => { Son.clic(); ouvrirMage(); } }, el("b", {}, niveauMage()), el("span", {}, "Mage")),
-      el("span", { class: "puce energie", "data-res": "energie", title: "Énergie : se recharge de 1 par heure", role: "button", onclick: () => { Son.clic(); infoRessource("energie"); } }, icone("energie"), el("span", { class: "jauge" }, el("i", { style: { width: (en / energieMax()) * 100 + "%" } })), `${en}`),
-      vue("gemmes") && el("span", { class: "puce gemmes", "data-res": "gemmes", title: "Gemmes : touche pour ouvrir la boutique", role: "button", style: { pointerEvents: "auto", cursor: "pointer" }, onclick: () => { Son.clic(); ctx.aller("boutique"); } }, icone("gemmes"), `${(r.gemmes || 0).toLocaleString("fr-FR")}`),
-      ...PUCES.filter(([k]) => vue(k)).map(([k, titre]) => el("span", { class: "puce" + (plein(k) ? " pleine" : ""), "data-res": k, title: titre, role: "button", onclick: () => { Son.clic(); infoRessource(k); } }, icone(k), `${r[k] || 0}`)),
-    ),
-  );
-  // Ce qui a changé depuis la dernière fois : un « +12 » jaillit à côté de la ressource
+  const vue = (k) => e.resVues.includes(k), fini = e.tuto.etape === "fini";
+  const pleins = PUCES.some(([k]) => vue(k) && plein(k)), cle = [fini && niveauMage(), en, energieMax(), vue("gemmes") && r.gemmes, pleins].join("|");
+  // On ne redessine que si quelque chose a changé (les animations ne sont pas coupées)
+  if (hud.dataset.cle !== cle || !hud.firstChild) {
+    hud.dataset.cle = cle; hud.innerHTML = "";
+    hud.append(
+      el("div", { class: "logo" }, "Dragon World", el("small", {}, "bêta 0.22")),
+      el("div", { class: "ressources" },
+        fini && el("span", { class: "puce mage", title: "Ton niveau de mage", role: "button", onclick: () => { Son.clic(); ouvrirMage(); } }, el("b", {}, niveauMage())),
+        el("span", { class: "puce energie", "data-res": "energie", title: "Énergie : se recharge de 1 par heure", role: "button", onclick: () => { Son.clic(); infoRessource("energie"); } }, icone("energie"), `${en}`),
+        vue("gemmes") && el("span", { class: "puce gemmes", "data-res": "gemmes", title: "Gemmes : touche pour ouvrir la boutique", role: "button", onclick: () => { Son.clic(); ctx.aller("boutique"); } }, icone("gemmes"), `${(r.gemmes || 0).toLocaleString("fr-FR")}`),
+        PUCES.some(([k]) => vue(k)) && el("button", { class: "sac-btn", title: "Mon sac", "aria-label": "Mon sac", onclick: ouvrirSac }, "🎒", pleins && el("i", { class: "rouge" })),
+      ),
+    );
+  }
+  // Ce qui a changé depuis la dernière fois s'envole vers le sac
   const now = { energie: en, ...r };
-  if (dernieres) for (const [k, v] of Object.entries(now)) { const d = Math.round(v - (dernieres[k] ?? v)); if (d && typeof v === "number") jaillir(k, d); }
+  if (hud.hidden && dernieres) return; // (pendant un combat : tout s'envolera au retour)
+  if (dernieres) for (const [k, v] of Object.entries(now)) { const d = Math.round(v - (dernieres[k] ?? v)); if (d && typeof v === "number") gain(k, d); }
   dernieres = { ...now };
   if (e.oeufs.choix !== dernierChoix) { dernierChoix = e.oeufs.choix; majNav(); }
 }
@@ -165,7 +169,6 @@ function majHud() {
 function suivreHud() {
   const hud = document.getElementById("hud");
   const maj = () => {
-    if (document.body.classList.contains("ecran-iles") && !document.body.classList.contains("hud-ligne")) { document.documentElement.style.setProperty("--hud", "calc(var(--haut) + 6px)"); return; }
     const b = hud.hidden ? 0 : hud.getBoundingClientRect().bottom; if (b > 0) document.documentElement.style.setProperty("--hud", Math.round(b) + "px");
   };
   ctx.majHauteurHud = maj;

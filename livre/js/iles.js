@@ -38,7 +38,6 @@ styles("iles", `
 .iles-choix .btn.actif { border-color: var(--ambre); color: var(--ambre); }
 body.ecran-iles .iles-choix { left: auto; right: var(--bord-d); flex-direction: column; align-items: flex-end; flex-wrap: nowrap; gap: 5px; }
 body.ecran-iles .iles-choix .btn { padding: 6px 10px; font-size: 12px; }
-.iles-aide { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 86px); z-index: 12; font-size: 12px; color: var(--doux); background: var(--panneau); border: 1px solid var(--trait); padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
 .fiche-ile { position: fixed; z-index: 16; right: var(--bord-d); bottom: calc(var(--bas) + 84px); width: min(380px, calc(100vw - 32px)); padding: 14px 16px 16px; max-height: calc(100vh - 220px); overflow: auto; }
 .fiche-ile header { display: flex; align-items: flex-start; gap: 10px; justify-content: space-between; }
 .fiche-ile h3 { font-size: 22px; line-height: 1; }
@@ -51,11 +50,9 @@ body.ecran-iles .iles-choix .btn { padding: 6px 10px; font-size: 12px; }
 .fermer-fiche { background: none; border: 0; padding: 4px; color: var(--doux); }
 .fermer-fiche svg { width: 18px; height: 18px; }
 #ecran > .etiquettes-3d { position: fixed; inset: 0; pointer-events: none; z-index: 11; }
-.etiq { position: absolute; transform: translate(-50%, -100%); padding: 3px 7px; border-radius: 7px; background: rgba(13,14,19,.72); border: 1px solid var(--trait); font-size: 11px; white-space: nowrap; display: grid; gap: 3px; }
+.etiq { position: absolute; transform: translate(-50%, -100%); padding: 0; font-size: 11px; white-space: nowrap; display: grid; justify-items: center; gap: 2px; text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.7); }
 .etiq b { font-family: var(--titre); font-size: 12px; }
-.etiq .barre { height: 4px; width: 64px; }
-.etiq.alerte { border-color: var(--ambre); }
-.etiq .humeur { font-size: 10px; color: var(--doux); }
+.etiq .barre { height: 4px; width: 52px; background: rgba(0,0,0,.5); }
 .etiq .recolte { font-size: 11px; color: var(--ambre); font-weight: 600; }
 .bandeau-placement { position: fixed; z-index: 18; top: calc(var(--hud) + var(--tuto, 0px) + 54px); left: 50%; transform: translateX(-50%); padding: 10px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; width: min(560px, calc(100vw - 32px)); text-align: center; }
 .fleche-fiche { position: fixed; z-index: 17; width: 34px; height: 52px; border-radius: 12px; border: 1px solid var(--trait-fort); background: rgba(13,14,19,.86); color: var(--ambre); font-size: 30px; line-height: 1; display: grid; place-items: center; padding: 0 0 4px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
@@ -82,8 +79,8 @@ body.ecran-iles .iles-choix .btn { padding: 6px 10px; font-size: 12px; }
 .ld-droite { display: grid; gap: 4px; justify-items: end; font-size: 12px; } .ld-droite .barre { width: 70px; height: 5px; }
 .ld-alerte { color: var(--ambre); font-size: 10px; }
 .iles-choix .mes-dragons { border-color: var(--ambre); color: var(--ambre); }
-.mini-carte { position: relative; width: 112px; height: 112px; flex: none; }
-.mini-carte-svg { width: 112px; height: 112px; display: block; filter: drop-shadow(0 6px 16px rgba(0,0,0,.5)); }
+.mini-carte { position: relative; width: 78px; height: 78px; flex: none; }
+.mini-carte-svg { width: 78px; height: 78px; display: block; filter: drop-shadow(0 6px 16px rgba(0,0,0,.5)); }
 .mc-fond { fill: rgba(14,12,24,.78); stroke: rgba(242,181,68,.35); stroke-width: 1.5; }
 .mc-pont { stroke: rgba(200,170,120,.6); stroke-width: 2; stroke-dasharray: 3 2; }
 .mc-ile { cursor: pointer; }
@@ -116,7 +113,18 @@ body.ecran-iles .iles-choix .btn { padding: 6px 10px; font-size: 12px; }
 .ld-cmp-nom { font-size: 11px; color: var(--doux); }
 .ld-cmp-val { text-align: center; font-size: 13px; padding: 3px 0; border-radius: 6px; }
 .ld-cmp-val.mieux { color: #b8f0c8; background: rgba(111,214,138,.14); font-weight: 700; }
-@media (max-width: 560px) { .fiche-ile { left: var(--bord-g); right: var(--bord-d); width: auto; bottom: calc(var(--bas) + 76px); max-height: min(40vh, calc(100vh - var(--hud) - var(--tuto, 0px) - var(--bas) - 240px)); padding: 12px 14px 14px; } .fiche-ile h3 { font-size: 19px; } body.avec-fiche .iles-choix { display: none; } .iles-aide { display: none; } .etiq .humeur { display: none; } }
+@media (max-width: 560px) { .fiche-ile { left: var(--bord-g); right: var(--bord-d); width: auto; bottom: calc(var(--bas) + 66px); max-height: min(40vh, calc(100vh - var(--hud) - var(--tuto, 0px) - var(--bas) - 240px)); padding: 11px 14px 12px; } .fiche-ile h3 { font-size: 19px; } body.avec-fiche .iles-choix { display: none; } }
+.fd-tete { display: flex; align-items: center; gap: 9px; } .fd-tete h3 { font-size: 21px; } .fd-tete .num { color: var(--ambre); font-size: 13px; }
+.fd-tete .fermer-fiche { margin-left: auto; }
+.fd-jauges { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 9px; font: 600 11px var(--mono); color: var(--doux); } .fd-jauges > div { display: grid; gap: 4px; } .fd-jauges .barre { height: 6px; }
+.fd-actions { display: flex; gap: 7px; margin-top: 11px; overflow-x: auto; scrollbar-width: none; padding: 5px 4px 1px 0; } .fd-actions::-webkit-scrollbar { display: none; }
+.fd-b { position: relative; flex: 1 0 54px; display: grid; justify-items: center; gap: 2px; padding: 8px 2px 7px; border-radius: 14px; border: 1px solid var(--trait); background: rgba(255,255,255,.05); font: 600 10.5px var(--corps); color: var(--texte); transition: transform .12s cubic-bezier(.2,1.6,.4,1), background .15s; }
+.fd-b i { font-style: normal; font-size: 20px; line-height: 24px; height: 24px; } .fd-b i svg { width: 22px; height: 22px; }
+.fd-b:active { transform: scale(.9); } .fd-b[disabled] { opacity: .38; } .fd-b.actif { border-color: var(--ambre); background: rgba(242,181,68,.16); } .fd-b.vif { border-color: var(--ambre); background: rgba(242,181,68,.2); animation: fd-vif 1.5s ease-in-out infinite; }
+.fd-b u { position: absolute; top: -5px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; text-decoration: none; font: 700 10px/17px var(--mono); background: #2c2838; border: 1px solid var(--trait-fort); }
+@keyframes fd-vif { 50% { box-shadow: 0 0 14px rgba(242,181,68,.5); } }
+.fd-sous { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; animation: entre .18s; } .fd-sous > .nid-bloc { flex: 1 1 100%; margin-top: 0; }
+.fiche-ile { animation: fiche-monte .28s cubic-bezier(.2,1.15,.35,1); } .fiche-ile.sansanim { animation: none; } @keyframes fiche-monte { from { opacity: 0; transform: translateY(34px); } }
 `);
 
 // Ressources à récolter : [type, angle]
@@ -674,7 +682,7 @@ function lancerRecolte(a, objet) {
     allerVers(v, fin, "versRecolte", 1.7);
     v.anim.jouer(enEau(v) ? "nage" : "marche");
   } else envoyer(v, o, "versRecolte", 2.2, 0.9 + v.taille * 0.45);
-  v.recolte = { cle: a.cle, type: a.noeud, element: a.element, objet, duree: DUREE_RECOLTE[a.noeud] || 4, t: 0 };
+  v.recolte = { cle: a.cle, type: a.noeud, element: a.element, objet, duree: (DUREE_RECOLTE[a.noeud] || 4) * 0.45, t: 0 };
   Son.clic();
   toast(aqua ? `${PAR_ID[v.d.id].nom} part ${a.noeud === "epave" ? "fracasser l'épave" : "casser le récif"}.` : `${PAR_ID[v.d.id].nom} part récolter.`);
 }
@@ -1016,6 +1024,8 @@ function installerClics() {
     cibles.push(D.centre.groupe);
     for (const g of extensions.cibles) cibles.push(g);
     const hits = ray.intersectObjects(cibles, true);
+    // Les ruines : toucher n'importe où sur le rocher suffit
+    if (E().oeufs.couvoir.ruine && !D.placement) { if (hits.length && !D.cine) releverRuines(); return; }
     for (const h of hits) {
       let o = h.object;
       while (o && !o.userData.action) o = o.parent;
@@ -1057,7 +1067,7 @@ function action(a, objet) {
     if (!noeudDispo(a.cle)) { toast(`Ça repousse : encore ${fmtDuree(e.noeuds[a.cle] - maintenant())}.`); return; }
     lancerRecolte(a, objet);
   } else if (a.type === "source") { Son.clic(); focaliser(a.element, false); ficheSource(a.element); signaler("source"); }
-  else if (a.type === "couvoir") { Son.clic(); if (E().oeufs.couvoir.ruine) { focaliser("centre"); ficheRuine(); } else if (extensions.couvoir) extensions.couvoir(); }
+  else if (a.type === "couvoir") { Son.clic(); if (E().oeufs.couvoir.ruine) releverRuines(); else if (extensions.couvoir) extensions.couvoir(); }
 }
 
 // La caméra se rapproche du dragon et le suit
@@ -1132,15 +1142,15 @@ function majEtiquettes() {
     const enRecolte = info.etat === "recolte" && info.recolte;
     const humeur = info.ko ? "ko" : d.chantier ? "chantier" : d.expedition ? "expedition" : nage(info) && (info.etat === "pause" || info.etat === "nage") ? (info.habitat === "fond" ? "plonge" : "nage") : info.etat;
     const malEtre = soucis(d);
-    if (malEtre.length && E().tuto.etape === "fini") astuce("soucis", "Vois-tu ce petit signe au-dessus d'un dragon ? Il ne va pas bien : touche-le pour savoir pourquoi, et l'aider d'un geste.");
+    if (malEtre.length && E().tuto.etape === "fini") astuce("soucis", "Un signe au-dessus d'un dragon ? Touche-le pour l'aider.");
     const k = `${d.niveau}|${d.pv}|${malEtre.map((x) => x[1])}|${attendPercee(d)}|${humeur}|${enRecolte ? Math.ceil(info.recolte.duree - info.recolte.t) : ""}`;
     if (lab.dataset.k !== k) {
       lab.dataset.k = k; lab.innerHTML = "";
       if (malEtre.length) lab.append(el("span", { class: "soucis" }, ...pastillesSoucis(d)));
       lab.className = "etiq" + (evolutionBloquee(d) || attendPercee(d) ? " alerte" : "");
-      lab.append(el("b", { class: `avec-logo ${PAR_ID[d.id].element}` }, `${PAR_ID[d.id].nom} `, el("span", { class: "doux num" }, `Nv ${d.niveau}`)), barre(d.pv, pvMax(d), "pv"),
-        enRecolte ? el("span", { class: "recolte" }, `Récolte… ${Math.ceil(info.recolte.duree - info.recolte.t)} s`) : el("span", { class: "humeur" }, HUMEURS[humeur] || ""),
-        ...(enRecolte ? [barre(info.recolte.t, info.recolte.duree, "xp")] : []));
+      lab.append(el("b", { class: `avec-logo ${PAR_ID[d.id].element}` }, `${PAR_ID[d.id].nom} `, el("span", { class: "doux num" }, d.niveau)));
+      if (d.pv < pvMax(d)) lab.append(barre(d.pv, pvMax(d), "pv"));
+      if (enRecolte) lab.append(barre(info.recolte.t, info.recolte.duree, "xp"));
     }
     info.mobile.getWorldPosition(v); v.y += info.hauteur + 0.6;
     if (nage(info)) v.y = Math.max(v.y, POS_ILES[info.element].y + NIVEAU_EAU + 0.9);
@@ -1194,14 +1204,14 @@ export function cinematiqueReparation(apres) {
   const pas = (ms = performance.now()) => {
     t += Math.min(0.5, Math.max(0, (ms - avant) / 1000)); avant = ms;
     D.orbite.thetaV += 0.004;
-    const k = lisse(Math.min(1, t / 3));
+    const k = lisse(Math.min(1, t / 1.3));
     neuve.position.y = -4 + 4 * k;
-    if (ruine) ruine.position.y = -2.5 * Math.min(1, t / 2);
+    if (ruine) ruine.position.y = -2.5 * Math.min(1, t / 0.9);
     if (Math.random() < 0.5) particule(D.centre.groupe, new T.Vector3((Math.random() - 0.5) * 6, 0.2, (Math.random() - 0.5) * 6), 0xb8a890, new T.Vector3(0, 1 + Math.random(), 0), { vie: 1.2, grossit: 1.5, taille: 3, o: 0.5 });
-    if (t > 3 && t < 3.1) { Son.evolution(); D.secousse = 0.5; }
-    lum.intensity = t < 3 ? 0 : Math.max(0, 6 * (1 - (t - 3) / 1.5));
-    if (t > 3.2 && D.couvoir) D.couvoir.visible = true;
-    if (t < 5) requestAnimationFrame(pas);
+    if (t > 1.3 && !D.cineFlash) { D.cineFlash = true; Son.evolution(); D.secousse = 0.6; }
+    lum.intensity = t < 1.3 ? 0 : Math.max(0, 6 * (1 - (t - 1.3) / 0.8));
+    if (t > 1.4 && D.couvoir) D.couvoir.visible = true;
+    if (t < 2.1) requestAnimationFrame(pas);
     else {
       if (ruine) D.centre.groupe.remove(ruine);
       D.centre.groupe.remove(lum);
@@ -1213,63 +1223,49 @@ export function cinematiqueReparation(apres) {
   };
   requestAnimationFrame(pas);
 }
-// Éclosion : l'œuf s'envole du couvoir, et l'île de son élément surgit des nuages avec son pont
-export function revelerIle(elx, apres) {
+// Les trois œufs s'envolent du couvoir, et les trois îles surgissent des nuages avec leurs ponts (toucher = plus vite)
+export function revelerToutes(prem, apres) {
   if (!D) return apres && apres();
-  D.cine = true; D.revele = elx;
-  ctxJeu.cacherInterface(true);
-  fermerFiche();
-  const ile = D.iles[elx], g = ile.groupe;
-  const yFin = POS_ILES[elx].y;
-  g.userData.enCine = true; g.visible = false; g.position.y = yFin - 30; g.scale.setScalar(0.5);
+  const els = ["feu", "glace", "eau"];
+  D.cine = true;
+  ctxJeu.cacherInterface(true); fermerFiche();
   focaliser("tout");
-  const oeuf = construireOeuf(elx, 0.7); D.scene.add(oeuf);
-  const dep = new T.Vector3(0, 2, 0), arr = POS_ILES[elx].clone().setY(yFin + 4);
-  Son.ailes(0.3);
-  let t = 0, avant = performance.now();
+  const L = els.map((elx) => {
+    const g = D.iles[elx].groupe, yFin = POS_ILES[elx].y;
+    g.userData.enCine = true; g.visible = false; g.position.y = yFin - 30; g.scale.setScalar(0.5);
+    if (D.ponts[elx].g) D.ponts[elx].g.visible = false;
+    const oeuf = construireOeuf(elx, 0.8); D.scene.add(oeuf);
+    return { elx, g, yFin, oeuf, arr: POS_ILES[elx].clone().setY(yFin + 4), sorti: false };
+  });
+  changer((e) => { e.ilesVisibles = null; });
+  Son.ailes(0.4);
+  const dep = new T.Vector3(0, 2, 0);
+  let t = 0, avant = performance.now(), vite = 1;
+  const presser = () => { vite = 3; };
+  window.addEventListener("pointerdown", presser);
   const pas = (ms = performance.now()) => {
-    t += Math.min(0.5, Math.max(0, (ms - avant) / 1000)); avant = ms;
-    if (t < 1.8) {
-      const k = lisse(t / 1.8);
-      oeuf.position.lerpVectors(dep, arr, k); oeuf.position.y += Math.sin(k * Math.PI) * 9; oeuf.rotation.y += 0.25;
-      particule(D.scene, oeuf.position, 0xfff0c0, new T.Vector3((Math.random() - 0.5) * 0.4, -0.3, (Math.random() - 0.5) * 0.4), { e: true, vie: 0.8, grossit: 1, taille: 2 });
-    } else {
-      if (oeuf.parent) { D.scene.remove(oeuf); g.visible = true; Son.portail(); D.secousse = 0.6; import("./tuto.js").then((m) => m.parler(`Regarde ! L'île ${elx === "eau" ? "d'Eau" : elx === "feu" ? "de Feu" : "de Glace"} sort des nuages et se rattache à l'île Mère.`)); }
-      const k = lisse(Math.min(1, (t - 1.8) / 2.2));
-      g.position.y = yFin - 30 * (1 - k); g.scale.setScalar(0.5 + 0.5 * k);
-      if (Math.random() < 0.7) particule(D.scene, POS_ILES[elx].clone().add(new T.Vector3((Math.random() - 0.5) * 22, yFin - 2 + Math.random() * 3, (Math.random() - 0.5) * 22)), 0xe8e0ff, new T.Vector3(0, 2 + Math.random() * 3, 0), { vie: 1.4, grossit: 2, taille: 4, o: 0.45 });
-      if (k >= 1 && t > 4.4) {
-        g.userData.enCine = false; D.revele = null; D.cine = false;
-        synchroniser();
-        if (D.ponts[elx].g) D.ponts[elx].g.visible = true;
-        ctxJeu.cacherInterface(false);
-        focaliser(elx);
-        apres && apres();
-        return;
-      }
+    t += Math.min(0.4, Math.max(0, (ms - avant) / 1000)) * vite; avant = ms;
+    D.orbite.thetaV += 0.003;
+    for (const x of L) {
+      if (t < 1) { const k = lisse(t); x.oeuf.position.lerpVectors(dep, x.arr, k); x.oeuf.position.y += Math.sin(k * Math.PI) * 8; x.oeuf.rotation.y += 0.3; particule(D.scene, x.oeuf.position, 0xfff0c0, new T.Vector3((Math.random() - 0.5) * 0.4, -0.3, (Math.random() - 0.5) * 0.4), { e: true, vie: 0.7, grossit: 1, taille: 2 }); continue; }
+      if (!x.sorti) { x.sorti = true; D.scene.remove(x.oeuf); x.g.visible = true; D.secousse = 0.7; if (x.elx === "feu") { Son.portail(); Son.seisme && Son.seisme(); } }
+      const k = lisse(Math.min(1, (t - 1) / 1.5));
+      x.g.position.y = x.yFin - 30 * (1 - k); x.g.scale.setScalar(0.5 + 0.5 * k);
+      if (Math.random() < 0.5) particule(D.scene, POS_ILES[x.elx].clone().add(new T.Vector3((Math.random() - 0.5) * 22, x.yFin - 2 + Math.random() * 3, (Math.random() - 0.5) * 22)), 0xe8e0ff, new T.Vector3(0, 2 + Math.random() * 3, 0), { vie: 1.2, grossit: 2, taille: 4, o: 0.45 });
     }
-    requestAnimationFrame(pas);
+    if (t < 2.7) { requestAnimationFrame(pas); return; }
+    window.removeEventListener("pointerdown", presser);
+    for (const x of L) { x.g.userData.enCine = false; x.g.position.y = x.yFin; x.g.scale.setScalar(1); if (D.ponts[x.elx].g) D.ponts[x.elx].g.visible = true; }
+    D.revele = null; D.cine = false;
+    synchroniser(); ctxJeu.cacherInterface(false); focaliser(prem);
+    apres && apres();
   };
   requestAnimationFrame(pas);
 }
-// Le couvoir en ruine : fiche de réparation
-function ficheRuine() {
-  const e = E(), c = e.oeufs.couvoir;
-  const f = nouvelleFiche();
-  const rec = { pierres: 20, brindilles: 20 };
-  f.append(enTete("Le couvoir en ruine", el("span", { class: "pil" }, "Rocher central")));
-  if (c.reparation) {
-    const reste = Math.max(0, c.reparation.fin - maintenant()), total = c.reparation.fin - c.reparation.debut;
-    const gem = Math.max(1, Math.ceil(reste / 60000 * 2.5));
-    f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Les pierres se remettent en place…"), barre(total - reste, total, "xp"),
-      el("div", { class: "actions" }, el("button", { class: "btn principal petit", disabled: (e.ressources.gemmes || 0) < gem, onclick: () => { changer((s) => { s.ressources.gemmes -= gem; s.oeufs.couvoir.reparation.fin = maintenant(); }); Son.achat(); fermerFiche(); } }, icone("gemmes"), `Finir maintenant · ${gem}`))));
-    return;
-  }
-  f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Les murs sont tombés et l'autel est enfoui. Il faut des pierres et des brindilles pour le relever (2 minutes de travaux)."), recette(rec, e.ressources, energie()),
-    el("div", { class: "actions" }, el("button", { class: "btn principal petit", disabled: !assez(rec), onclick: () => {
-      changer((s) => { if (!payer(rec)) return; const t0 = maintenant(); s.oeufs.couvoir.reparation = { debut: t0, fin: t0 + 2 * 60e3 }; });
-      Son.recolte("pierre"); toast("Les travaux commencent !", "bon"); signaler("reparation"); ficheRuine();
-    } }, "Réparer le couvoir"))));
+// Toucher les ruines : elles se relèvent aussitôt
+function releverRuines() {
+  changer((s) => { s.oeufs.couvoir.ruine = false; s.oeufs.couvoir.reparation = null; });
+  cinematiqueReparation(() => { signaler("reparation_finie"); if (E().intro) setTimeout(() => ctxJeu.aller("couvoir", { intro: true }), 250); });
 }
 // Où la flèche de Yboo doit pointer (position à l'écran), pour le tutoriel
 function cibleTuto(nom) {
@@ -1278,7 +1274,7 @@ function cibleTuto(nom) {
   if (nom === "couvoir") { w = new T.Vector3(0, 3.2, 0); }
   else if (extensions.cibleNom && extensions.cibleNom(nom)) { w = extensions.cibleNom(nom); }
   else if (nom === "libre") { w = extensions.cibleLibre ? extensions.cibleLibre() : null; }
-  else if (nom === "dragon") { const d = E().dragons[E().dragons.length - 1]; const v = d && D.dragons.get(d.uid); if (v) { w = new T.Vector3(); v.mobile.getWorldPosition(w); w.y += v.hauteur + 0.4; } }
+  else if (nom === "dragon") { const d = E().dragons.find((x) => !x.nid) || E().dragons[E().dragons.length - 1]; const v = d && D.dragons.get(d.uid); if (v) { w = new T.Vector3(); v.mobile.getWorldPosition(w); w.y += v.hauteur + 0.4; } }
   else if (nom === "buisson" || nom === "rocher") {
     const ile = D.iles[D.focus];
     if (!ile) return null;
@@ -1307,7 +1303,6 @@ export function ouvrir(ctx, params = {}) {
   calqueEtiq = el("div", { class: "etiquettes-3d" });
   racineUI.append(calqueEtiq);
   etiquettes.clear();
-  racineUI.append(el("div", { class: "iles-aide" }, "Touche un arbre, un rocher, une épave ou un récif : un dragon de l'île ira le casser. Deux doigts (ou clic droit) pour te déplacer."));
   if (!D.focus || (D.focus !== "tout" && D.focus !== "centre" && !ileVisible(D.focus))) { const premier = E().dragons[0]; focaliser(premier ? PAR_ID[premier.id].element : "centre"); } else focaliser(D.focus);
   ctx.majHud();
   signaler("ecran", "iles");
@@ -1367,7 +1362,7 @@ function zoneVisible() {
   if (l <= 560) {
     // Entre le bas de l'interface du haut (barre, conseil de Yboo) et le haut de la fiche
     let haut = 50;
-    for (const sel of document.body.classList.contains("ecran-iles") ? [".tuto-bulle"] : ["#hud", ".tuto-bulle", "#iles-choix"]) {
+    for (const sel of ["#hud", ".tuto-bulle"]) {
       const e = document.querySelector(sel);
       if (!e || e.hidden) continue;
       const r = e.getBoundingClientRect();
@@ -1812,69 +1807,54 @@ function placerFleches() {
   for (const f of ficheUI._fleches) f.style.top = Math.round(r.top + Math.min(r.height * 0.5, 120) - 22) + "px";
 }
 
+// Fiche du dragon : son nom, deux jauges, une rangée de boutons. Le reste ne s'ouvre que si on le demande.
+const vueFiche = { uid: null, onglet: null };
 function ficheDragon(d) {
-  const src = PAR_ID[d.id];
+  const src = PAR_ID[d.id], e = E(), max = pvMax(d), xpS = xpSuivant(d.niveau), car = caractere(d);
+  const memeFiche = vueFiche.uid === d.uid && !!ficheUI;
+  if (vueFiche.uid !== d.uid) { vueFiche.uid = d.uid; vueFiche.onglet = null; }
   const f = nouvelleFiche();
-  const e = E();
-  const st = stadeEffectif(d), stVoulu = stadeDuNiveau(d.niveau);
-  const max = pvMax(d);
-  const xpS = xpSuivant(d.niveau);
-  const hab = habitatDe(d.id);
-  const tous = dragonsTries();
-  const rang = tous.findIndex((x) => x.uid === d.uid) + 1;
-  const car = caractere(d);
-  f.append(
-    enTete(src.nom, el("span", { class: "pil " + src.element }, ELEMENTS[src.element].nom), el("span", { class: "pil" }, nomStade(st)), d.ul ? el("span", { class: "pil ul" }, "UL") : null, el("span", { class: "doux" }, src.titre)),
-    el("div", { class: "fiche-rang" }, el("button", { class: "btn petit", onclick: () => { Son.clic(); ctxJeu.aller("livre", { id: d.id, uid: d.uid, retour: { uid: d.uid } }); } }, "📖 Sa page du Livre"), el("span", { class: "doux" }, `${rang}/${tous.length} · ${car.nom} · lien ${d.lien || 0}`)),
-    el("div", { class: "ligne" }, el("span", { class: "etiquette" }, "PV"), barre(d.pv, max, "pv"), el("span", { class: "num" }, `${d.pv}/${max}`)),
-    el("div", { class: "ligne" }, el("span", { class: "etiquette" }, `Nv ${d.niveau}`), barre(d.xp, xpS || 1, "xp"), el("span", { class: "num doux" }, xpS ? `${Math.floor(d.xp)}/${xpS} XP${d.xpReserve ? ` (+${Math.floor(d.xpReserve)})` : ""}` : "max")),
-  );
-  if (auPlafond(d)) astuce("plafond", "Ce dragon a atteint le niveau permis par l'île Mère. Son XP n'est pas perdue : elle l'attend.");
-  if (auPlafond(d)) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, `Niveau ${d.niveau} : c'est le maximum avec une île Mère de niveau ${e.oeufs.couvoir.niveau + 1}. Améliore l'île Mère pour qu'il continue à grandir. Son XP n'est pas perdue : elle est gardée en réserve${d.xpReserve ? ` (${Math.floor(d.xpReserve)} XP)` : ""}.`));
-  if (d.pv <= 0) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, "K.O. : nourris-le pour qu'il puisse combattre à nouveau."));
-  const cleEl = SOURCES[src.element].nourriture;
-  // Pas de nid, ou nid trop petit : c'est la première chose qu'on voit, avec le bouton pour le construire
-  const n0 = etatNid(d);
-  const optsNid = { deplacer: () => demarrerPlacement(d), allerVoir: (lieu) => { if (lieu === "combat") ctxJeu.aller("combat"); else { fermerFiche(); focaliser(lieu); } }, apres: () => { synchroniser(); ficheDragon(d); signaler("nid"); } };
+  if (memeFiche) f.classList.add("sansanim");
+  const cleEl = SOURCES[src.element].nourriture, n0 = etatNid(d);
+  f.append(el("div", { class: "fd-tete" }, logo(src.element, 24), el("h3", {}, src.nom), el("span", { class: "num" }, `Nv ${d.niveau}`), el("span", { class: "doux", style: { fontSize: "12px" } }, nomStade(stadeEffectif(d))), d.ul ? el("span", { class: "pil ul" }, "UL") : null,
+      el("button", { class: "fermer-fiche", "aria-label": "Fermer", onclick: () => fermerFiche(), html: icone("fermer").innerHTML })),
+    el("div", { class: "fd-jauges" },
+      el("div", {}, barre(d.pv, max, "pv"), el("span", {}, d.pv <= 0 ? "K.O." : `${d.pv}/${max} PV`)),
+      el("div", {}, barre(d.xp, xpS || 1, "xp"), el("span", {}, auPlafond(d) ? `max · +${Math.floor(d.xpReserve || 0)} XP` : xpS ? `${Math.floor(d.xp)}/${xpS} XP` : "niveau max"))));
+  if (auPlafond(d)) astuce("plafond", "Niveau maximum ! Agrandis l'île Mère.");
+  const optsNid = { deplacer: () => demarrerPlacement(d), allerVoir: (lieu) => { if (lieu === "combat") ctxJeu.aller("combat"); else { fermerFiche(); focaliser(lieu); } }, apres: () => { vueFiche.onglet = null; synchroniser(); ficheDragon(d); signaler("nid"); } };
   if (n0.besoin) f.append(blocNid(d, { ...optsNid, deplacer: null }));
-  if (attendPercee(d)) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, `Sa barre d'expérience est pleine. Au-delà du niveau ${NIVEAU_PERCEE}, donne-lui des ${MATERIAUX[cleEl].nom.toLowerCase()} pour qu'il monte de niveau.`));
-  f.append(el("div", { class: "bloc" },
-    el("div", { class: "etiquette" }, "Repas"),
-    el("div", { class: "info" }, `Une ration rend 20 % des PV. ${MATERIAUX[cleEl].nom} : soignent 30 % et donnent 40 XP.`),
-    el("div", { class: "actions" },
-      el("button", { class: "btn principal petit", disabled: d.pv >= max && maintenant() - d.repas < 12 * 3600e3, onclick: () => {
-        let res; changer(() => { res = nourrir(d); });
-        if (!res.ok) { Son.erreur(); toast(res.raison, "mal"); return; }
-        Son.ok(); toast(`${src.nom} mange : +${res.soin} PV`, "bon");
-        synchroniser(); const v2 = D.dragons.get(d.uid); if (v2 && !v2.ko) { montrerRepas(v2, "rations"); suivre(v2); }
-        ficheDragon(d); signaler("nourri");
-      } }, icone("rations"), `Ration (${e.ressources.rations})`),
-      el("button", { class: "btn petit" + ((e.ressources[cleEl] || 0) > 0 ? " principal" : ""), disabled: (e.ressources[cleEl] || 0) < 1, title: MATERIAUX[cleEl].desc, onclick: () => {
-        let res; changer(() => { res = nourrirElement(d); });
-        if (!res.ok) { Son.erreur(); toast(res.raison, "mal"); return; }
-        Son.niveau(); toast(`${src.nom} se régale : +${res.xp} XP${res.niveaux ? ` · niveau ${d.niveau} !` : res.plafond ? " en réserve (niveau max de l'île Mère)" : ""}`, "bon");
-        synchroniser(); const v2 = D.dragons.get(d.uid); if (v2 && !v2.ko) { montrerRepas(v2, cleEl); suivre(v2); }
-        ficheDragon(d);
-      } }, icone(cleEl), `${MATERIAUX[cleEl].nom} (${e.ressources[cleEl] || 0})`),
-    )));
-  const vv = D.dragons.get(d.uid);
-  const inter = [["caresser", "Caresser"], ["jouer", "Jouer"], ["rugir", "Rugir"], ["souffle", NOM_SOUFFLE[src.element]]];
-  if (vv && peutVoler(vv)) inter.push(["envol", "S'envoler"]);
-  f.append(el("div", { class: "bloc" },
-    el("div", { class: "etiquette" }, `Caractère : ${car.nom}`),
-    el("div", { class: "info" }, car.desc),
-    el("div", { class: "actions" }, ...inter.map(([k, n]) => el("button", { class: "btn petit", onclick: () => interagir(d, k) }, n)))));
-  f.append(el("div", { class: "bloc" }, el("div", { class: "etiquette" }, "Nid"), n0.besoin ? el("div", { class: "info" }, `Habitat : ${NOMS_HABITAT[hab]}.`) : blocNid(d, optsNid), n0.besoin ? el("div", { class: "actions" }, el("button", { class: "btn petit", onclick: () => demarrerPlacement(d) }, "Déplacer le nid")) : el("div", { class: "info" }, `Habitat : ${NOMS_HABITAT[hab]}.`)));
-  const robe = el("div", { class: "bloc" }, el("div", { class: "etiquette" }, "Robe"));
-  if (d.ulPossede) {
-    robe.append(el("div", { class: "actions" },
-      el("button", { class: "btn petit" + (!d.ul ? " principal" : ""), onclick: () => { changer(() => { d.ul = false; }); synchroniser(); ficheDragon(d); } }, "Normale"),
-      el("button", { class: "btn petit" + (d.ul ? " principal" : ""), onclick: () => { changer(() => { d.ul = true; }); Son.evolution(); synchroniser(); ficheDragon(d); } }, "UL (Ultime)")));
-  } else {
-    robe.append(el("div", { class: "info" }, "La version UL (Ultime) : une robe rare, seule l'apparence change."),
-      el("div", { class: "actions" }, el("button", { class: "btn petit", onclick: () => ctxJeu.aller("boutique", { uid: d.uid }) }, icone("boutique"), "Voir la version UL")));
-  }
-  f.append(robe);
+  const faim = d.pv < max || maintenant() - d.repas >= 12 * 3600e3, percee = attendPercee(d), nEl = e.ressources[cleEl] || 0;
+  const bascule = (k) => { Son.clic(); vueFiche.onglet = vueFiche.onglet === k ? null : k; ficheDragon(d); };
+  const bt = (ic, nom, clic, o = {}) => el("button", { class: "fd-b" + (o.vif ? " vif" : "") + (o.actif ? " actif" : ""), disabled: !!o.non, title: o.titre || nom, onclick: clic }, el("i", {}, ic), nom, o.n !== undefined ? el("u", {}, o.n) : null);
+  f.append(el("div", { class: "fd-actions" },
+    bt(icone("rations"), "Nourrir", () => {
+      let res; changer(() => { res = nourrir(d); });
+      if (!res.ok) { Son.erreur(); toast(res.raison, "mal"); return; }
+      Son.ok();
+      synchroniser(); const v2 = D.dragons.get(d.uid); if (v2 && !v2.ko) { montrerRepas(v2, "rations"); suivre(v2); }
+      ficheDragon(d); signaler("nourri");
+    }, { n: e.ressources.rations, non: !faim, vif: d.pv < max * 0.5 && e.ressources.rations > 0 }),
+    nEl > 0 || percee ? bt(icone(cleEl), MATERIAUX[cleEl].nom.split(" ")[0], () => {
+      let res; changer(() => { res = nourrirElement(d); });
+      if (!res.ok) { Son.erreur(); toast(res.raison, "mal"); return; }
+      Son.niveau(); if (res.niveaux) toast(`${src.nom} passe niveau ${d.niveau} !`, "bon");
+      synchroniser(); const v2 = D.dragons.get(d.uid); if (v2 && !v2.ko) { montrerRepas(v2, cleEl); suivre(v2); }
+      ficheDragon(d);
+    }, { n: nEl, non: nEl < 1, vif: percee && nEl > 0, titre: MATERIAUX[cleEl].desc }) : null,
+    bt("💛", "Jouer", () => bascule("jouer"), { actif: vueFiche.onglet === "jouer" }),
+    n0.besoin ? null : bt(icone("nid"), "Nid", () => bascule("nid"), { actif: vueFiche.onglet === "nid" }),
+    bt("📖", "Livre", () => { Son.clic(); ctxJeu.aller("livre", { id: d.id, uid: d.uid, retour: { uid: d.uid } }); }),
+    bt("✨", "Robe", () => bascule("robe"), { actif: vueFiche.onglet === "robe" })));
+  if (percee && !nEl) f.append(el("div", { class: "info", style: { marginTop: "8px" } }, `Il lui faut des ${MATERIAUX[cleEl].nom.toLowerCase()} pour dépasser le niveau ${NIVEAU_PERCEE}.`));
+  if (vueFiche.onglet === "jouer") {
+    const vv = D.dragons.get(d.uid), inter = [["caresser", "Caresser"], ["jouer", "Jouer"], ["rugir", "Rugir"], ["souffle", NOM_SOUFFLE[src.element]]];
+    if (vv && peutVoler(vv)) inter.push(["envol", "S'envoler"]);
+    f.append(el("div", { class: "fd-sous" }, ...inter.map(([k, n]) => el("button", { class: "btn petit", onclick: () => interagir(d, k) }, n)), el("span", { class: "info" }, `${car.nom} · lien ${d.lien || 0}`)));
+  } else if (vueFiche.onglet === "nid") f.append(el("div", { class: "fd-sous" }, blocNid(d, optsNid)));
+  else if (vueFiche.onglet === "robe") f.append(el("div", { class: "fd-sous" }, d.ulPossede
+    ? [el("button", { class: "btn petit" + (!d.ul ? " principal" : ""), onclick: () => { changer(() => { d.ul = false; }); synchroniser(); ficheDragon(d); } }, "Normale"), el("button", { class: "btn petit" + (d.ul ? " principal" : ""), onclick: () => { changer(() => { d.ul = true; }); Son.evolution(); synchroniser(); ficheDragon(d); } }, "Ultime")]
+    : [el("button", { class: "btn petit", onclick: () => ctxJeu.aller("boutique", { uid: d.uid }) }, icone("boutique"), "Voir sa robe Ultime")]));
   flechesFiche(d);
 }
 
@@ -1885,13 +1865,11 @@ function ficheSource(elx) {
   const fiche = nouvelleFiche();
   const nourr = MATERIAUX[src.nourriture];
   fiche.append(enTete(src.noms[f.niveau], el("span", { class: "pil " + elx }, "Île " + nomIle(elx)), el("span", { class: "pil" }, f.niveau ? `Niveau ${f.niveau}/3` : "Endormie")));
-  fiche.append(el("p", { class: "info", style: { margin: "10px 0 0" } }, `${nourr.nom} : ${nourr.desc}`));
   if (f.niveau > 0) {
     const prod = PRODUCTION_SOURCE[f.niveau];
     const n = Math.floor(f.stock);
     fiche.append(el("div", { class: "bloc" },
-      el("div", { class: "info" }, `Produit ${prod.parHeure} ${nourr.nom.toLowerCase()} par heure, jusqu'à ${prod.max}.`),
-      el("div", { class: "ligne" }, el("span", { class: "etiquette" }, "Stock"), barre(f.stock, prod.max), el("span", { class: "num" }, `${n}/${prod.max}`)),
+      el("div", { class: "ligne" }, el("span", { class: "etiquette" }, "Stock"), barre(f.stock, prod.max), el("span", { class: "num" }, `${n}/${prod.max} · +${prod.parHeure}/h`)),
       el("div", { class: "actions" }, el("button", { class: "btn principal petit", disabled: n < 1, onclick: () => { let k = 0; changer(() => { k = recolterSource(elx); }); Son.recolte("cristal"); toast(`+${k} ${nourr.nom.toLowerCase()}`, "bon"); ficheSource(elx); } }, icone(src.nourriture), "Récolter"))));
   }
   if (f.niveau < 3) {
@@ -1899,7 +1877,7 @@ function ficheSource(elx) {
     const cond = f.niveau === 0
       ? `Pour la réveiller : ${PAR_ID[src.cle].nom}, le ${src.nomCle}, et un autre dragon de l'élément doivent s'y rendre ensemble.`
       : `Pour la faire grandir : ${CONDITIONS_SOURCE[f.niveau + 1].nombre} dragons différents de l'élément au niveau ${CONDITIONS_SOURCE[f.niveau + 1].niveau}.`;
-    fiche.append(el("div", { class: "bloc" }, el("div", { class: "etiquette" }, f.niveau === 0 ? "Réveil" : "Niveau suivant"), el("div", { class: "info" }, cond),
+    fiche.append(el("div", { class: "bloc" }, el("div", { class: "etiquette" }, f.niveau === 0 ? "Réveil" : "Niveau suivant"), manque ? el("div", { class: "info" }, cond) : null,
       manque ? el("div", { class: "alerte" }, manque) : null,
       el("div", { class: "actions" }, el("button", { class: "btn petit" + (manque ? "" : " principal"), disabled: !!manque || !!D.rituel, onclick: () => {
         let ok = false; changer(() => { ok = depenserEnergie(5); });

@@ -70,11 +70,25 @@ export class Moteur {
     if (this.decor && this.decor.orbite) this.decor.orbite.actif = false;
     this.decor = decor;
     if (decor.orbite) { decor.orbite.actif = true; decor.orbite.pointeurs.clear(); }
-    this.zone = zone;
+    this.zone = zone; this.jetonZone = (this.jetonZone || 0) + 1; this.montreA = performance.now();
     this.cadrer(decor.camera);
     decor.montrer && decor.montrer();
   }
-  definirZone(zone) { this.zone = zone; if (this.decor) this.cadrer(this.decor.camera); }
+  // Le cadrage glisse vers la nouvelle zone (il saute si le décor vient de changer)
+  definirZone(zone) {
+    const plein = { x: 0, y: 0, l: 1, h: 1 }, a = this.zone || plein, b = zone || plein, decor = this.decor, jeton = (this.jetonZone = (this.jetonZone || 0) + 1);
+    if (!decor || performance.now() - (this.montreA || 0) < 80 || document.hidden) { this.zone = zone; if (decor) this.cadrer(decor.camera); return; }
+    if (["x", "y", "l", "h"].every((k) => Math.abs(a[k] - b[k]) < 0.004)) { this.zone = zone; this.cadrer(decor.camera); return; }
+    const t0 = performance.now();
+    const pas = () => {
+      if (this.jetonZone !== jeton || this.decor !== decor) return;
+      const u = Math.min(1, (performance.now() - t0) / 280), e = 1 - Math.pow(1 - u, 3);
+      this.zone = u >= 1 ? zone : { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, l: a.l + (b.l - a.l) * e, h: a.h + (b.h - a.h) * e };
+      this.cadrer(decor.camera);
+      if (u < 1) requestAnimationFrame(pas);
+    };
+    pas();
+  }
 }
 
 // Dôme de ciel en dégradé.
@@ -190,8 +204,8 @@ export class Orbite {
   }
   update(dt) {
     // douceur : mouvement de caméra plus lent pendant un moment (la plongée à l'arrivée), qui revient à la normale
-    const k = 1 - Math.exp(-(this.douceur || 7) * dt);
-    if (this.douceur) { this.douceur += dt * 2; if (this.douceur >= 7) this.douceur = 0; }
+    const k = 1 - Math.exp(-(this.douceur || 9.5) * dt);
+    if (this.douceur) { this.douceur += dt * 2; if (this.douceur >= 9.5) this.douceur = 0; }
     this.thetaV += this.auto * dt;
     this.theta += (this.thetaV - this.theta) * k;
     this.phi += (this.phiV - this.phi) * k;

@@ -7,20 +7,13 @@ import { el, styles, toast, modale, barre } from "./ui.js";
 import { Son } from "./son.js";
 
 styles("legendes", `
-.lg-quetes { display: grid; gap: 6px; }
-.lg-q { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; text-align: left; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--trait); background: rgba(255,255,255,.04); color: var(--texte); }
-.lg-q.actif { border-color: #ffd27a; background: rgba(255,210,122,.1); }
-.lg-q.ferme { opacity: .5; }
-.lg-q b { font-family: var(--titre); font-size: 14px; }
-.lg-q small { grid-column: 1 / -1; color: var(--doux); font-size: 11px; }
-.lg-q .num { font: 700 12px var(--mono); color: #ffd27a; }
-.lg-etapes { display: grid; gap: 5px; }
-.lg-e { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 12.5px; }
-.lg-e .i { font-size: 18px; text-align: center; }
-.lg-e.fait { opacity: .6; }
-.lg-e.suivante { border: 1px solid #ffd27a; background: rgba(255,210,122,.12); }
-.lg-e small { display: block; color: var(--doux); font-size: 11px; }
-.lg-recit { font-style: italic; color: #e0d4b8; font-size: 12.5px; margin: 0; }
+.lg-quetes { display: flex; gap: 6px; }
+.lg-q { flex: 1; height: 36px; border-radius: 11px; border: 1px solid var(--trait); background: rgba(255,255,255,.04); color: var(--texte); font: 700 14px var(--titre); }
+.lg-q.actif { border-color: #ffd27a; background: rgba(255,210,122,.16); color: #ffd27a; } .lg-q[disabled] { opacity: .4; font-size: 12px; }
+.lg-titre { font: 700 17px var(--titre); color: #ffd27a; }
+.lg-pas { display: flex; align-items: center; justify-content: space-between; position: relative; } .lg-pas::before { content: ""; position: absolute; left: 20px; right: 20px; top: 50%; height: 2px; background: var(--trait-fort); }
+.lg-pas span { position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: #1c1a26; border: 2px solid var(--trait-fort); font-size: 16px; } .lg-pas .fait { border-color: var(--bon); color: var(--bon); } .lg-pas .ici { border-color: #ffd27a; background: #4a3614; animation: lg-ici 1.4s ease-in-out infinite; } .lg-pas span:not(.fait):not(.ici) { filter: grayscale(1); opacity: .7; }
+@keyframes lg-ici { 50% { box-shadow: 0 0 0 5px rgba(255,210,122,.2); transform: scale(1.1); } }
 `);
 
 // Équipe ennemie : [espèce, niveau]. Type : « duel » (combat de dragons), « base » (attaque d'une base), « chef ».
@@ -131,26 +124,17 @@ export function blocLegendes(lancer, refaire) {
   const liste = el("div", { class: "lg-quetes" });
   QUETES.forEach((Q, q) => {
     const ok = ouverte(q), p = progres(q);
-    liste.append(el("button", { class: `lg-q ${quoi === q ? "actif" : ""} ${ok ? "" : "ferme"}`, disabled: !ok, onclick: () => { Son.clic(); quoi = q; refaire(); } },
-      el("b", {}, `${q + 1}. ${ok ? Q.titre : "???"}`), el("span", { class: "num" }, ok ? (p >= 5 ? "✓" : `${p}/5`) : "🔒"),
-      el("small", {}, ok ? (p >= 5 ? "Quête terminée" : `Étape ${p + 1} sur 5`) : `S'ouvre au niveau ${Q.ile} de l'île Mère`)));
+    liste.append(el("button", { class: `lg-q ${quoi === q ? "actif" : ""}`, disabled: !ok, title: ok ? Q.titre : `Île Mère niveau ${Q.ile}`, onclick: () => { Son.clic(); quoi = q; refaire(); } }, ok ? (p >= 5 ? "✓" : q + 1) : "🔒"));
   });
   b.append(liste);
   const Q = QUETES[quoi];
   if (!Q || !ouverte(quoi)) return b;
-  const p = progres(quoi);
-  b.append(el("p", { class: "lg-recit" }, Q.recit), barre(p, 5, "xp"));
-  const etapes = el("div", { class: "lg-etapes" });
-  Q.etapes.forEach((et, s) => {
-    const suivante = s === p, fait = s < p;
-    const icone = et.type === "base" ? "🏰" : et.type === "chef" ? (et.final ? "🌑" : "👑") : "⚔️";
-    const detail = et.type === "base" ? `Bastion à prendre · niveau ${et.niveau}` : `${et.ennemis.length} dragons · niveau ${Math.max(...et.ennemis.map((x) => x[1]))}${et.pv ? " · renforcés" : ""}`;
-    etapes.append(el("div", { class: `lg-e ${fait ? "fait" : ""} ${suivante ? "suivante" : ""}` }, el("span", { class: "i" }, fait ? "✓" : icone),
-      el("div", {}, el("b", {}, s <= p ? et.nom : "???"), el("small", {}, s <= p ? `${detail}. ${et.texte}` : "Termine l'étape précédente.")),
-      suivante ? el("button", { class: "btn principal petit", onclick: () => lancer(quoi, s, et) }, et.type === "base" ? "Attaquer" : "Combattre") : el("span")));
-  });
-  b.append(etapes);
-  if (Q.etapes[4].final) b.append(el("p", { class: "doux", style: { fontSize: "12px", margin: 0 } }, "Le Dragon sans Nom et sa garde sont tous au niveau 20, avec bien plus de PV. Emmène tes meilleurs dragons, évolués et bien nourris."));
+  const p = progres(quoi), et = Q.etapes[p];
+  const ic = (x) => (x.type === "base" ? "🏰" : x.type === "chef" ? (x.final ? "🌑" : "👑") : "⚔️");
+  b.append(el("b", { class: "lg-titre" }, Q.titre), el("div", { class: "lg-pas" }, ...Q.etapes.map((x, s) => el("span", { class: s < p ? "fait" : s === p ? "ici" : "", title: s <= p ? x.nom : "" }, s < p ? "✓" : ic(x)))));
+  if (!et) { const n = QUETES[quoi + 1]; b.append(el("p", { class: "doux" }, n && !ouverte(quoi + 1) ? `Quête terminée ! La suite s'ouvre à l'île Mère niveau ${n.ile}.` : "Quête terminée !")); return b; }
+  b.append(el("p", {}, el("b", {}, et.nom), el("span", { class: "doux" }, et.type === "base" ? ` · bastion niv. ${et.niveau}` : ` · ${et.ennemis.length} dragons niv. ${Math.max(...et.ennemis.map((x) => x[1]))}`)),
+    el("button", { class: "btn principal lieu-go", onclick: () => lancer(quoi, p, et) }, et.type === "base" ? "Attaquer le bastion" : et.type === "chef" ? "Affronter le chef" : "Combattre"));
   return b;
 }
 export { PAR_ID, ELEMENTS };

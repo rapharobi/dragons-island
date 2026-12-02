@@ -8,8 +8,9 @@ import { E, changer, choisirOeuf, avancement, tempsRestant, eclore, defCouvoir, 
 import { PAR_ID, ELEMENTS, COUVOIR, RECETTE_COUVOIR, attenteOeuf, fmtDuree, STADES, CHANTIER_COUVOIR } from "./regles.js";
 import { el, styles, toast, modale, barre, recette, icone } from "./ui.js";
 import { logo } from "./logos.js";
-import { signaler, apresPremierOeuf, enApprentissage, MENTOR, etape as etapeTuto } from "./tuto.js";
-import { revelerIle } from "./iles.js";
+import { annonce } from "./dynamo.js";
+import { cacherBulle, signaler, apresPremierOeuf, enApprentissage, MENTOR, etape as etapeTuto } from "./tuto.js";
+import { revelerToutes } from "./iles.js";
 import { blocExpedition } from "./expeditions.js";
 import { Son, Musique } from "./son.js";
 
@@ -25,7 +26,7 @@ styles("couvoir", `
 .couv-panneau .chaine span { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.06); color: var(--doux); }
 .couv-panneau .chaine span.ici { background: rgba(242,181,68,.2); color: var(--ambre); }
 .choix-oeufs { position: fixed; z-index: 16; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 90px); display: flex; gap: 10px; width: min(640px, calc(100vw - 32px)); }
-.choix-oeufs button { flex: 1; padding: 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--el) 50%, transparent); background: color-mix(in srgb, var(--el) 14%, var(--panneau-plein)); text-align: left; display: grid; gap: 4px; min-width: 0; }
+.choix-oeufs button { flex: 1; padding: 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--el) 50%, transparent); background: color-mix(in srgb, var(--el) 14%, var(--panneau-plein)); text-align: center; display: grid; justify-items: center; gap: 4px; min-width: 0; }
 .choix-oeufs button.choisi { border-color: var(--el); background: color-mix(in srgb, var(--el) 34%, var(--panneau-plein)); box-shadow: 0 0 0 2px var(--el), 0 0 24px color-mix(in srgb, var(--el) 50%, transparent); }
 .choix-oeufs { flex-wrap: wrap; }
 .oeuf-confirmer { flex: 1 0 100%; display: grid; animation: entre .25s; }
@@ -246,6 +247,7 @@ function animerEtincelles(dt) {
 // ---------- Éclosion animée ----------
 function animerEclosion(element, id, double, apres) {
   viderZone();
+  cacherBulle(true);
   const o = construireOeuf(element, 1.1);
   o.position.set(0, 0.4, 0);
   D.zone.add(o);
@@ -257,7 +259,7 @@ function animerEclosion(element, id, double, apres) {
   const couleur = new T.Color(ELEMENTS[element].couleur).getHex();
   const moments = [0.7, 1.4, 2.0, 2.5];
   const etape = setInterval(() => {
-    t += 0.05;
+    const avantT = t; t += 0.1;
     // L'œuf tremble par à-coups, de plus en plus fort, et monte doucement
     const secousse = (t % 0.7) < 0.32 ? Math.sin(t * 38) * (0.05 + t * 0.03) : 0;
     o.rotation.z = secousse; o.rotation.x = secousse * 0.5;
@@ -265,7 +267,7 @@ function animerEclosion(element, id, double, apres) {
     o.userData.coque.material.emissiveIntensity = Math.min(0.55, 0.1 + t * 0.15);
     lum.intensity = t * 1.4;
     D.orbite.viser(new T.Vector3(0, 1.0 + t * 0.05, 0), (etroit() ? 8.5 : 5.6) - t * 0.4, D.orbite.thetaV + 0.004, 1.2);
-    for (const m of moments) if (Math.abs(t - m) < 0.026) {
+    for (const m of moments) if (avantT < m && t >= m) {
       Son.craque();
       // Une fissure en zigzag, lumineuse, avec un rayon de lumière qui s'en échappe
       const a = Math.random() * Math.PI * 2, y0 = 0.75 + Math.random() * 0.5;
@@ -298,8 +300,8 @@ function animerEclosion(element, id, double, apres) {
       const anim = new Animateur(rig);
       anim.jouer("joie");
       D.nouveau = { rig, anim };
-      setTimeout(() => { Son.crier(element, 0, id, "joie"); anim.jouer("rugir"); }, 700);
-      setTimeout(() => apres && apres(), 1500);
+      setTimeout(() => { Son.crier(element, 0, id, "joie"); anim.jouer("rugir"); }, 250);
+      setTimeout(() => apres && apres(), 750);
       lum.intensity = 3;
     }
   }, 50);
@@ -310,7 +312,7 @@ export function ouvrir(ctx, params = {}) {
   ctxJeu = ctx;
   if (!D) construireDecor();
   // Pendant le guide, les 3 premiers œufs se choisissent sur l'écran d'intro
-  intro = !!params.intro || E().intro || ["oeuf1", "oeuf2", "oeuf3"].includes(etapeTuto());
+  intro = !!params.intro || E().intro || etapeTuto() === "oeuf";
   if (params.celebrer) { ctx.moteur.montrer(D, null); Musique.jouer("couvoir"); ui = document.getElementById("ecran"); ui.innerHTML = ""; ctx.cacherInterface(true); celebrer(params.celebrer, params.apres); return; }
   ctx.moteur.montrer(D, null);
   Musique.jouer("couvoir");
@@ -348,44 +350,32 @@ function retourHub() { ctxJeu.cacherInterface(false); setTimeout(() => ctxJeu.al
 // Faut-il vraiment l'écran du couvoir (une cérémonie) ? Sinon on reste sur la carte des îles.
 export function ceremonie(params = {}) {
   const e = E();
-  return !!(params.intro || params.celebrer || params.eclore || params.choisir || e.intro || ["oeuf1", "oeuf2", "oeuf3"].includes(etapeTuto()));
+  return !!(params.intro || params.celebrer || params.eclore || params.choisir || e.intro || etapeTuto() === "oeuf");
 }
 
 function ecranIntro() {
   ui.innerHTML = "";
-  const deja = E().ilesVisibles || [];
-  const restants = ["feu", "glace", "eau"].filter((x) => !deja.includes(x));
-  afficherChoix(true, restants);
-  ui.append(el("div", { class: "titre-intro" }, el("h2", {}, restants.length === 3 ? "Trois œufs !" : "Choisis le prochain œuf"), el("p", {}, "Touche un œuf pour le choisir. Chaque œuf cache un dragon d'un élément, et son île surgira quand il éclora. Le Feu bat la Glace, la Glace bat l'Eau, l'Eau bat le Feu.")));
+  afficherChoix(true, ["feu", "glace", "eau"]);
+  ui.append(el("div", { class: "titre-intro" }, el("h2", {}, "Choisis ton œuf")));
   const starters = { feu: "braisil", glace: "givrelin", eau: "ondin" };
   const z = el("div", { class: "choix-oeufs" });
-  for (const elx of restants) {
-    z.append(el("button", { class: `${elx} ${selection === elx ? "choisi" : ""}`, onclick: () => selectionner(elx, () => {
-      Son.ok();
+  let pris = false;
+  for (const elx of ["feu", "glace", "eau"]) {
+    z.append(el("button", { class: elx, onclick: () => {
+      if (pris) return; pris = true;
+      Son.oeuf(elx);
+      for (const o of D.oeufsChoix) if (o.userData.element === elx) { o.userData.pop = 0.35; for (let k = 0; k < 30; k++) etincelle(o, elx, true); }
       z.remove(); ui.querySelector(".titre-intro")?.remove();
-      animerEclosion(elx, starters[elx], false, () => {
-        const tuto = enApprentissage();
+      setTimeout(() => animerEclosion(elx, starters[elx], false, () => {
         changer((e) => {
-          const d = nouveauDragon(starters[elx]);
-          if (Array.isArray(e.ilesVisibles) && !e.ilesVisibles.includes(elx)) e.ilesVisibles.push(elx);
-          if (!Array.isArray(e.ilesVisibles) || e.ilesVisibles.length >= 3) e.intro = false;
-          if (!tuto) { e.ressources.brindilles += 15; demarrerMinuteur(); }
-          noter(`${PAR_ID[d.id].nom} est né.`);
+          for (const x of [elx, ...["feu", "glace", "eau"].filter((q) => q !== elx)]) if (!e.dragons.some((d) => d.id === starters[x])) nouveauDragon(starters[x]);
+          e.ilesVisibles = []; e.intro = false;
+          noter(`${PAR_ID[starters[elx]].nom} est né.`);
         });
-        const src = PAR_ID[starters[elx]];
-        modale({
-          titre: `${src.nom} est né !`,
-          contenu: el("div", {},
-            el("p", {}, `${src.titre}. ${src.histoire}`),
-            tuto
-              ? el("p", { class: "doux" }, `${MENTOR} : « Regarde bien : son île va surgir des nuages ! »`)
-              : el("p", { class: "doux" }, "Il lui faut un nid pour grandir. Sur son île, touche-le puis « Construire le nid ». Le prochain œuf arrive dans 1 heure."),
-          ),
-          boutons: [{ texte: "Voir son île apparaître", classe: "principal", action: () => { ctxJeu.cacherInterface(false); intro = false; ctxJeu.aller("iles"); setTimeout(() => revelerIle(elx, () => signaler("ile_revelee", elx)), 200); } }],
-          fermable: false,
-        });
-      });
-    }) }, logo(elx, 34), el("b", {}, ELEMENTS[elx].nom), el("span", {}, PAR_ID[starters[elx]].nom), el("small", {}, "Bat ", logo(ELEMENTS[elx].bat[0], 16))));
+        annonce(`${PAR_ID[starters[elx]].nom} est né !`, "Et les deux autres œufs éclosent aussi…", { couleur: ELEMENTS[elx].couleur, duree: 1300 });
+        setTimeout(() => { ctxJeu.cacherInterface(false); intro = false; ctxJeu.aller("iles"); setTimeout(() => revelerToutes(elx, () => signaler("iles_revelees", elx)), 80); }, 900);
+      }), 260);
+    } }, logo(elx, 40), el("b", {}, ELEMENTS[elx].nom)));
   }
   ui.append(z);
 }
@@ -401,7 +391,7 @@ export function blocHub(quoi, refaireFiche) {
   const e = E();
   if (quoi === "oeufs") { blocProgression = el("div", { class: "carte" }); setTimeout(majProgression, 0); return blocProgression; }
   if (quoi === "chantier") return blocChantier();
-  if (quoi === "quai") return blocExpedition(refaire, e.tuto && e.tuto.etape === "expedition");
+  if (quoi === "quai") return blocExpedition(refaire, !e.expeditionsFaites);
   if (quoi === "livre") {
     const vus = e.livre.vus.length;
     const coll = el("div", { class: "carte" }, el("div", { class: "ligne" }, el("span", {}, "Dragons découverts"), el("b", { class: "num" }, `${vus}/21`)), barre(vus, 21, ""),
@@ -426,13 +416,13 @@ function blocChantier() {
   const def = COUVOIR[niv];
   const b = el("div", { class: "carte", style: { display: "grid", gap: "8px" } },
     el("div", { class: "ligne" }, el("b", {}, `Niveau ${niv + 1}/5 · île Mère`)),
-    el("div", { class: "doux", style: { fontSize: "12px" } }, `Tes dragons peuvent monter jusqu'au niveau ${def.nivMax}, et les bâtiments du village jusqu'au niveau ${niv + 1}. ${def.places} œuf${def.places > 1 ? "s" : ""} à la fois.`));
+    el("div", { class: "doux", style: { fontSize: "12px" } }, `Dragons : niveau ${def.nivMax} max · bâtiments : ${niv + 1} · œufs : ${def.places}`));
   const ch = e.oeufs.couvoir.chantier;
   if (ch) {
     const reste = Math.max(0, ch.fin - maintenant()), total = ch.fin - ch.debut;
     const gem = Math.max(1, Math.ceil(reste / 60000 / 4));
     const noms = e.dragons.filter((d) => d.chantier).map((d) => PAR_ID[d.id].nom);
-    b.append(el("div", { class: "doux", style: { fontSize: "12px" } }, `Chantier en cours vers « ${COUVOIR[ch.niveau].nom} » : ${noms.join(", ")} y travaillent (ils ne peuvent pas combattre).`),
+    b.append(el("div", { class: "doux", style: { fontSize: "12px" } }, `Au travail : ${noms.join(", ")}`),
       barre(total - reste, total, "xp"), el("div", { class: "num", style: { fontSize: "13px" } }, `Encore ${fmtDuree(reste)}`),
       el("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
         el("button", { class: "btn petit principal", disabled: (e.ressources.gemmes || 0) < gem, onclick: () => {
@@ -451,7 +441,7 @@ function blocChantier() {
       c.nbHaut ? null : el("span", {}, ok(e.dragons.length >= c.dragons), `${c.dragons} dragons (${e.dragons.length})`),
       c.nbHaut ? el("span", {}, ok(hauts >= c.nbHaut), `${c.nbHaut} dragon${c.nbHaut > 1 ? "s" : ""} au niveau ${c.haut} (${Math.min(hauts, c.nbHaut)}/${c.nbHaut})`) : null,
       c.batiments ? el("span", {}, ok(!batimentsManquants(c).length), `Chaque sorte de bâtiment au niveau ${c.batiments}${batimentsManquants(c).length ? ` (manque : ${batimentsManquants(c).join(", ")})` : ""}`) : null,
-      Math.max(...Object.entries(c.recette).filter(([k]) => k !== "gemmes").map(([, v]) => v)) > capacite("brindilles") ? el("span", {}, ok(false), `Entrepôts trop petits : ils gardent ${capacite("brindilles")} de chaque ressource. Construis ou améliore-les.`) : null),
+      Math.max(...Object.entries(c.recette).filter(([k]) => k !== "gemmes").map(([, v]) => v)) > capacite("brindilles") ? el("span", {}, ok(false), `Entrepôts plus grands (${capacite("brindilles")} max)`) : null),
     recette(c.recette, e.ressources, energie()));
   // Bâtisseurs : plus il y en a, plus le chantier va vite (ils ne combattent pas pendant ce temps)
   for (const u of [...batisseurs]) if (!e.dragons.some((d) => d.uid === u)) batisseurs.delete(u);
@@ -461,7 +451,7 @@ function blocChantier() {
     choix.append(el("button", { class: "btn petit" + (on ? " principal" : ""), disabled: !!d.expedition, onclick: () => { on ? batisseurs.delete(d.uid) : batisseurs.add(d.uid); Son.clic(); refaire(); } }, `${PAR_ID[d.id].nom} · ${d.niveau}`));
   }
   const nb = batisseurs.size;
-  b.append(el("div", { class: "doux", style: { fontSize: "12px" } }, `Choisis tes bâtisseurs : ${nb ? `chantier de ${fmtDuree(dureeChantier(n, nb))} avec ${nb} dragon${nb > 1 ? "s" : ""}` : `${c.heures - 1} h avec un seul dragon, une heure de moins par dragon en plus`}.`), choix);
+  b.append(el("div", { class: "doux", style: { fontSize: "12px" } }, nb ? `Bâtisseurs : ${nb} · ${fmtDuree(dureeChantier(n, nb))}` : "Qui construit ? Plus ils sont, plus c'est rapide."), choix);
   if (manque) b.append(el("div", { class: "alerte", style: { fontSize: "12px" } }, manque));
   b.append(el("button", { class: "btn" + (!manque && nb && assez(c.recette) ? " principal" : ""), disabled: !!manque || !nb || !assez(c.recette), onclick: () => {
     let lance = false;
@@ -525,7 +515,7 @@ function rendre() {
   // Le couvoir est aussi l'hôtel du village : on l'agrandit par un chantier
   p.append(blocChantier());
   // Expéditions pour trouver des œufs (rapides pendant le guide)
-  p.append(blocExpedition(rendre, E().tuto && E().tuto.etape === "expedition"));
+  p.append(blocExpedition(rendre, !E().expeditionsFaites));
   ui.append(p);
   majProgression();
   p.scrollTop = defile;
@@ -578,25 +568,12 @@ function faireEclore() {
   ctxJeu.cacherInterface(true);
   ui.innerHTML = "";
   const suite = (k) => {
-    if (k >= res.length) { signaler("eclosion"); retourHub(); return; }
+    if (k >= res.length) { signaler("eclosion"); ctxJeu.cacherInterface(false); const dn = res[res.length - 1].d; ctxJeu.aller("iles", { uid: dn.uid }); return; }
     const { d, double } = res[k];
     const src = PAR_ID[d.id];
     animerEclosion(src.element, d.id, double, () => {
-      modale({
-        titre: double ? `Un double : ${src.nom} !` : `${src.nom} est né !`,
-        contenu: el("div", {},
-          el("p", {}, el("span", { class: "pil " + src.element }, ELEMENTS[src.element].nom), " ", src.titre),
-          el("p", {}, src.histoire),
-          double ? el("p", { class: "doux" }, "Tu avais déjà tous les dragons de cet élément : celui-ci est un double. Plus tard, les doubles serviront à la reproduction.") : null,
-          el("p", { class: "doux" }, `Il vit sur l'île ${src.element === "eau" ? "d'Eau" : src.element === "feu" ? "de Feu" : "de Glace"}. Construis-lui un nid pour qu'il puisse grandir.`),
-          livreComplet() && !E().livre.ulDebloque ? el("p", { style: { color: "var(--ambre)" } }, "Tu as complété le Livre des dragons ! Une version UL (Ultime) t'attend : va voir la carte Collection du couvoir.") : null,
-        ),
-        boutons: [
-          { texte: "Voir son île", action: () => { ctxJeu.cacherInterface(false); ctxJeu.aller("iles"); signaler("eclosion"); } },
-          { texte: k + 1 < res.length ? "Œuf suivant" : "Continuer", classe: "principal", action: () => suite(k + 1) },
-        ],
-        fermable: false,
-      });
+      annonce(double ? `Un double : ${src.nom}` : `${src.nom} est né !`, src.titre, { couleur: ELEMENTS[src.element].couleur, confettis: true, duree: 1500 });
+      setTimeout(() => suite(k + 1), 1500);
     });
   };
   suite(0);
