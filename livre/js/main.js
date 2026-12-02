@@ -3,7 +3,7 @@ import { charger, E, surChangement, mettreAJour, energie } from "./etat.js";
 import { Moteur } from "./scene.js";
 import { enregistrerElements } from "./modele.js";
 import { DRAGONS, ENERGIE_MAX, MATERIAUX } from "./regles.js";
-import { initAudio, Musique, reglerSon, reglerVolumes, Son } from "./son.js";
+import { initAudio, Musique, reglerVolumes, Son } from "./son.js";
 import { el, icone, toast, modale } from "./ui.js";
 import { ecranAccueil } from "./portail.js";
 import * as Iles from "./iles.js";
@@ -180,8 +180,7 @@ async function demarrer() {
   await charger();
   ctx.moteur.regler((E() && E().reglages.qualite) || "haute");
   const e = E();
-  reglerVolumes(e.reglages.volEffets ?? 1, e.reglages.volMusique ?? 1);
-  reglerSon(e.reglages.son, e.reglages.musique);
+  reglerVolumes(e.reglages.volEffets ?? 1, e.reglages.volMusique ?? 0.6);
   surChangement((etatNeuf, source) => {
     majHud();
     // La sauvegarde du compte vient d'arriver : on réaffiche l'écran courant avec elle.
@@ -237,7 +236,13 @@ async function demarrer() {
   // La musique du portail démarre au premier toucher : les navigateurs interdisent le son avant.
   // Sur téléphone, seul le lever du doigt (pas le début du toucher) autorise le son.
   const indice = el("div", { class: "indice-son" }, "🔊 Touche l'écran pour le son");
-  accueil.racine.querySelector(".petits")?.append(indice);
+  // Un bouton pour couper (ou remettre) la musique tout de suite, par exemple si tu en écoutes déjà
+  const coupeMus = el("button", { onclick: () => { initAudio(); const r = E().reglages; const coupe = (r.volMusique ?? 0.6) > 0;
+    changer((s) => { if (coupe) { s.reglages.volAvant = s.reglages.volMusique; s.reglages.volMusique = 0; } else s.reglages.volMusique = s.reglages.volAvant || 0.6; });
+    reglerVolumes(r.volEffets ?? 1, r.volMusique); libMus(); } });
+  const libMus = () => { coupeMus.textContent = (E().reglages.volMusique ?? 0.6) > 0 ? "🎵 Couper la musique" : "🔇 Remettre la musique"; };
+  libMus();
+  accueil.racine.querySelector(".petits")?.append(coupeMus, indice);
   const activerSon = () => { initAudio(); Musique.jouer("portail"); indice.remove(); };
   for (const ev of ["pointerup", "touchend", "click", "keydown"]) accueil.racine.addEventListener(ev, activerSon);
   window.addEventListener("hashchange", () => {

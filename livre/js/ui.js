@@ -6,7 +6,7 @@ export function el(tag, attrs = {}, ...enfants) {
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === null || v === undefined || v === false) continue;
     if (k === "class") e.className = v;
-    else if (k === "style" && typeof v === "object") Object.assign(e.style, v);
+    else if (k === "style" && typeof v === "object") for (const [p, x] of Object.entries(v)) { if (p.startsWith("--")) e.style.setProperty(p, x); else e.style[p] = x; }
     else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
     else if (k === "html") e.innerHTML = v; // réservé au texte écrit dans le code (icônes)
     else e.setAttribute(k, v === true ? "" : v);

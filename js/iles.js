@@ -10,7 +10,7 @@ import {
 import { mat, mesh, rng } from "./outils3d.js";
 import {
   E, changer, nourrir, nourrirElement, payer, assez, energie, recolter, noeudDispo, maintenant, noter, recolterSource, manqueSource,
-  attendPercee, depenserEnergie, avancement,
+  attendPercee, auPlafond, plafondNiveau, depenserEnergie, avancement,
 } from "./etat.js";
 import {
   PAR_ID, ELEMENTS, NIDS, SOURCES, PRODUCTION_SOURCE, CONDITIONS_SOURCE, NOMS_HABITAT, COULEUR_HABITAT, habitatDe, MATERIAUX,
@@ -1793,8 +1793,9 @@ function ficheDragon(d) {
     enTete(src.nom, el("span", { class: "pil " + src.element }, ELEMENTS[src.element].nom), el("span", { class: "pil" }, nomStade(st)), d.ul ? el("span", { class: "pil ul" }, "UL") : null, el("span", { class: "doux" }, src.titre)),
     el("div", { class: "fiche-rang" }, el("button", { class: "btn petit", onclick: () => { Son.clic(); ouvrirListe(); } }, `Mes dragons · ${rang}/${tous.length}`), el("span", { class: "doux" }, `${car.nom} · lien ${d.lien || 0}/100`)),
     el("div", { class: "ligne" }, el("span", { class: "etiquette" }, "PV"), barre(d.pv, max, "pv"), el("span", { class: "num" }, `${d.pv}/${max}`)),
-    el("div", { class: "ligne" }, el("span", { class: "etiquette" }, `Nv ${d.niveau}`), barre(d.xp, xpS || 1, "xp"), el("span", { class: "num doux" }, xpS ? `${d.xp}/${xpS} XP` : "max")),
+    el("div", { class: "ligne" }, el("span", { class: "etiquette" }, `Nv ${d.niveau}`), barre(d.xp, xpS || 1, "xp"), el("span", { class: "num doux" }, xpS ? `${Math.floor(d.xp)}/${xpS} XP${d.xpReserve ? ` (+${Math.floor(d.xpReserve)})` : ""}` : "max")),
   );
+  if (auPlafond(d)) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, `Niveau ${d.niveau} : c'est le maximum avec une île Mère de niveau ${e.oeufs.couvoir.niveau + 1}. Améliore l'île Mère pour qu'il continue à grandir. Son XP n'est pas perdue : elle est gardée en réserve${d.xpReserve ? ` (${Math.floor(d.xpReserve)} XP)` : ""}.`));
   if (d.pv <= 0) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, "K.O. : nourris-le pour qu'il puisse combattre à nouveau."));
   const cleEl = SOURCES[src.element].nourriture;
   if (attendPercee(d)) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, `Sa barre d'expérience est pleine. Au-delà du niveau ${NIVEAU_PERCEE}, donne-lui des ${MATERIAUX[cleEl].nom.toLowerCase()} pour qu'il monte de niveau.`));
@@ -1812,7 +1813,7 @@ function ficheDragon(d) {
       el("button", { class: "btn petit" + ((e.ressources[cleEl] || 0) > 0 ? " principal" : ""), disabled: (e.ressources[cleEl] || 0) < 1, title: MATERIAUX[cleEl].desc, onclick: () => {
         let res; changer(() => { res = nourrirElement(d); });
         if (!res.ok) { Son.erreur(); toast(res.raison, "mal"); return; }
-        Son.niveau(); toast(`${src.nom} se régale : +${res.xp} XP${res.niveaux ? ` · niveau ${d.niveau} !` : ""}`, "bon");
+        Son.niveau(); toast(`${src.nom} se régale : +${res.xp} XP${res.niveaux ? ` · niveau ${d.niveau} !` : res.plafond ? " en réserve (niveau max de l'île Mère)" : ""}`, "bon");
         synchroniser(); const v2 = D.dragons.get(d.uid); if (v2 && !v2.ko) { montrerRepas(v2, cleEl); suivre(v2); }
         ficheDragon(d);
       } }, icone(cleEl), `${MATERIAUX[cleEl].nom} (${e.ressources[cleEl] || 0})`),

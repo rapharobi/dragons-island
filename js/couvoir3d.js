@@ -31,7 +31,7 @@ styles("couvoir3d", `
 @keyframes cv-pulse { 50% { transform: translate(-50%, -100%) scale(1.06); } }
 .iles-choix .pastille { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 6px; padding: 0 4px; border-radius: 9px; background: var(--mal); color: #fff; font: 600 10px var(--mono); }
 .fiche-ile .carte { padding: 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--trait); display: grid; gap: 8px; }
-.fiche-ile .ligne { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.fiche-ile .carte .ligne, .fiche-ile .fiche-couv .ligne { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; margin-top: 0; }
 .fiche-ile .chaine { display: flex; gap: 4px; flex-wrap: wrap; }
 .fiche-ile .chaine span { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.06); color: var(--doux); }
 .fiche-ile .chaine span.ici { background: rgba(242,181,68,.2); color: var(--ambre); }
@@ -383,7 +383,7 @@ export function ouvrirFiche(quoi) {
   } else if (quoi === "autel") {
     f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Aucun œuf à choisir pour l'instant. Ils arrivent avec le sablier, les expéditions, les attaques de village et la boutique. Quand un œuf t'attend, l'autel s'illumine.")));
   } else {
-    f.append(el("div", { class: "bloc" }, blocHub(quoi, () => ouvrirFiche(quoi))));
+    f.append(el("div", { class: "bloc fiche-couv" }, blocHub(quoi, () => ouvrirFiche(quoi))));
   }
   f.scrollTop = defile;
 }

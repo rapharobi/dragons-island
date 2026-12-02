@@ -46,7 +46,8 @@ export function journal() {
     let h = 0; for (const c of j) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     const dispo = QUETES.filter((q) => q[5](e));
     const choix = [];
-    while (choix.length < Math.min(3, dispo.length)) { h = (h * 1103515245 + 12345) >>> 0; const q = dispo[h % dispo.length]; if (!choix.includes(q[0])) choix.push(q[0]); }
+    // On retire chaque quête tirée du chapeau : le tirage finit toujours (l'ancien pouvait tourner en rond et figer le jeu)
+    while (choix.length < 3 && dispo.length) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; choix.push(dispo.splice((h >>> 16) % dispo.length, 1)[0][0]); }
     e.quetesJour = { jour: j, quetes: choix.map((id) => ({ id, n: 0, pris: false })), bonus: false };
   }
   return e.quetesJour;

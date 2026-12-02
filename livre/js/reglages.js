@@ -3,7 +3,7 @@ import { E, changer, lieuSauvegarde, reinitialiser } from "./etat.js";
 import { COUVOIR } from "./regles.js";
 import { bientot } from "./ui.js";
 import { el, styles, toast, modale } from "./ui.js";
-import { Son, Musique, reglerSon, reglerVolumes, initAudio } from "./son.js";
+import { Son, reglerVolumes, initAudio } from "./son.js";
 import { pleinEcranPossible, basculerPleinEcran } from "./portail.js";
 
 let ctxJeu = null, ui = null;
@@ -41,19 +41,16 @@ function rendre() {
     el("p", {}, `Un nouvel œuf arrive avec le temps (1 h, puis 2 h, 4 h… jusqu'à 24 h), puis il éclôt dans le couvoir : ${COUVOIR[0].heures} h, ou ${COUVOIR[1].heures} h pour deux œufs à la fois dans le grand couvoir. Les braises d'éclosion de la boutique font tout avancer plus vite.`)));
   // Volumes séparés : musique, bruitages, voix de Lia
   const curseur = (cle, nom, appliquer) => {
-    const val = Math.round((r[cle] ?? 1) * 100);
-    const aff = el("b", { class: "num" }, `${val} %`);
+    const val = Math.round((r[cle] ?? (cle === "volMusique" ? 0.6 : 1)) * 100);
+    const aff = el("b", { class: "num" }, val ? `${val} %` : "🔇");
     return el("label", { class: "vol" }, el("span", {}, nom), el("input", { type: "range", min: 0, max: 100, step: 5, value: val, id: "vol-" + cle,
-      oninput: (ev) => { const v = +ev.target.value / 100; aff.textContent = `${Math.round(v * 100)} %`; r[cle] = v; appliquer(v); },
+      oninput: (ev) => { const v = +ev.target.value / 100; aff.textContent = v ? `${Math.round(v * 100)} %` : "🔇"; r[cle] = v; appliquer(v); },
       onchange: (ev) => { const v = +ev.target.value / 100; changer((s) => { s.reglages[cle] = v; }); if (cle === "volEffets") Son.clic(); } }), aff);
   };
   p.append(el("div", { class: "opt" }, el("h3", {}, "Volumes"),
     curseur("volMusique", "Musique", (v) => { initAudio(); reglerVolumes(r.volEffets ?? 1, v); }),
-    curseur("volEffets", "Bruitages", (v) => { initAudio(); reglerVolumes(v, r.volMusique ?? 1); }),
+    curseur("volEffets", "Bruitages", (v) => { initAudio(); reglerVolumes(v, r.volMusique ?? 0.6); }),
     curseur("volVoix", "Voix de Lia", () => {})));
-  p.append(el("div", { class: "opt" }, el("h3", {}, "Son"),
-    seg([[true, "Bruitages activés"], [false, "Bruitages coupés"]], r.son, (v) => { changer((s) => { s.reglages.son = v; }); initAudio(); reglerSon(v, E().reglages.musique); }),
-    seg([[true, "Musique activée"], [false, "Musique coupée"]], r.musique, (v) => { changer((s) => { s.reglages.musique = v; }); initAudio(); reglerSon(E().reglages.son, v); })));
   // L'appli sur l'écran d'accueil
   const appli = el("div", { class: "opt" }, el("h3", {}, "Installer l'appli"));
   const dejaAppli = window.matchMedia && (matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: standalone)").matches);
@@ -92,6 +89,6 @@ function rendre() {
     if (++tapes < 7) return;
     try { localStorage.setItem("dw-pilote", "1"); } catch (e) { /* stockage refusé */ }
     toast("Pilotage débloqué.", "bon"); rendre();
-  } }, "Dragon World, bêta 0.19. Les comptes, les classements mondiaux et les attaques entre joueurs du monde entier arrivent bientôt.")));
+  } }, "Dragon World, bêta 0.21. Les comptes, les classements mondiaux et les attaques entre joueurs du monde entier arrivent bientôt.")));
   ui.append(p);
 }

@@ -1,20 +1,22 @@
 // Sons et musique de l'audio du navigateur : des sons enregistrés (pack Kenney, licence CC0, dans sons/)
 // mélangés à des sons fabriqués en direct. Si un navigateur ne lit pas les fichiers OGG, les sons fabriqués prennent le relais.
 let ctx = null, maitre, busEffets, busMusique, reverb, bruitBuf;
-let sonActif = true, musiqueActive = true;
+export const etatAudio = () => ({ etat: ctx ? ctx.state : null, morceau: lecteur ? lecteur.f : null, nom: lecteur ? lecteur.nom : null });
 // Volumes réglables séparément (0 à 1)
-let volEffets = 1, volMusique = 1;
+let volEffets = 1, volMusique = 0.6;
 
 export function initAudio() {
   if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
+  // Sur iPhone aussi : le son du jeu se mélange à la musique des autres applis, sans la couper
+  try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) { /* non géré */ }
   ctx = new AC();
   maitre = ctx.createGain(); maitre.gain.value = 0.8;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
   maitre.connect(comp); comp.connect(ctx.destination);
-  busEffets = ctx.createGain(); busEffets.gain.value = sonActif ? 0.9 * volEffets : 0; busEffets.connect(maitre);
-  busMusique = ctx.createGain(); busMusique.gain.value = musiqueActive ? 0.32 * volMusique : 0; busMusique.connect(maitre);
+  busEffets = ctx.createGain(); busEffets.gain.value = 0.9 * volEffets; busEffets.connect(maitre);
+  busMusique = ctx.createGain(); busMusique.gain.value = 0.32 * volMusique; busMusique.connect(maitre);
   // Réverbération : réponse impulsionnelle générée
   reverb = ctx.createConvolver();
   const n = ctx.sampleRate * 2.6, ir = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -26,15 +28,11 @@ export function initAudio() {
   const b = bruitBuf.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1;
   if (pisteVoulue) Musique.jouer(pisteVoulue);
 }
-export function reglerSon(son, musique) {
-  sonActif = son; musiqueActive = musique;
-  if (!ctx) return;
-  busEffets.gain.setTargetAtTime(son ? 0.9 * volEffets : 0, ctx.currentTime, 0.05);
-  busMusique.gain.setTargetAtTime(musique ? 0.32 * volMusique : 0, ctx.currentTime, 0.3);
-}
 export function reglerVolumes(effets, musique) {
-  volEffets = Math.max(0, Math.min(1, effets ?? 1)); volMusique = Math.max(0, Math.min(1, musique ?? 1));
-  reglerSon(sonActif, musiqueActive);
+  volEffets = Math.max(0, Math.min(1, effets ?? 1)); volMusique = Math.max(0, Math.min(1, musique ?? 0.6));
+  if (!ctx) return;
+  busEffets.gain.setTargetAtTime(0.9 * volEffets, ctx.currentTime, 0.05);
+  busMusique.gain.setTargetAtTime(0.32 * volMusique, ctx.currentTime, 0.3);
 }
 
 function env(g, t, a, d, pic = 1, fin = 0.0001) {
@@ -314,19 +312,10 @@ export const Son = {
   tic() { const t = T0(); osc("square", 1200, t, 0.03, 0.04, busEffets, { filtre: 3000 }); },
 };
 
-// ---------- Musique générative ----------
-const PISTES = {
-  iles: { tempo: 72, gamme: [0, 3, 5, 7, 10], racine: 50, accords: [[0, 7, 15, 22], [-4, 3, 10, 19], [-2, 5, 12, 17], [-7, 0, 7, 15]], mesure: 8 },
-  couvoir: { tempo: 60, gamme: [0, 2, 5, 7, 9], racine: 55, accords: [[0, 7, 14, 21], [5, 12, 16, 21], [-3, 4, 12, 19], [2, 9, 14, 17]], mesure: 8, cloches: true },
-  combat: { tempo: 128, gamme: [0, 3, 5, 7, 8, 10], racine: 45, accords: [[0, 7, 12, 15], [-4, 3, 8, 15], [-2, 5, 10, 14], [-5, 2, 7, 14]], mesure: 4, rythme: true },
-  livre: { tempo: 84, gamme: [0, 2, 4, 7, 9], racine: 52, accords: [[0, 7, 16, 23], [-3, 4, 12, 19], [5, 12, 16, 24], [7, 14, 19, 23]], mesure: 8 },
-};
-let pisteVoulue = null, planif = null, prochaineMesure = 0, pas = 0, pisteCourante = null;
-const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
-
 // ---------- Musiques (composées avec Lyria 3, dans musique/) ----------
-// Chaque scène a sa liste ; les morceaux s'enchaînent en fondu. On passe d'une scène à l'autre en douceur,
-// sauf au début d'un combat ou d'une attaque, où la musique change vite.
+// Chaque scène a sa liste. Les morceaux sont lus par le moteur audio du jeu (pas par un lecteur du navigateur) :
+// ils n'apparaissent pas dans la barre lecture/pause du téléphone et ne coupent pas la musique d'une autre appli.
+// On passe d'une scène à l'autre par un long fondu, et chaque morceau reprend là où on l'avait laissé.
 const LISTES = {
   portail: ["portail"],
   iles: ["monde1", "monde2"], tout: ["monde1", "monde2"], centre: ["monde2", "monde1"],
@@ -335,96 +324,89 @@ const LISTES = {
   combat: ["combat"], tour: ["tour"], attaque: ["attaque"],
 };
 const RAPIDES = new Set(["combat", "tour", "attaque"]);
-const VOLUMES = { combat: 0.5, attaque: 0.55, tour: 0.5, portail: 0.6 };
-let lecteur = null;
+// Le portail est l'ouverture du jeu : il sonne fort. Partout ailleurs la musique reste un fond discret.
+const VOLUMES = { portail: 2, combat: 0.36, attaque: 0.38, tour: 0.36 };
+const VOLUME_FOND = 0.28;
+const FONDU = 7, FONDU_VIF = 3.5, ATTENTE = 1.6;
+let pisteVoulue = null, lecteur = null, demande = 0, attente = null, listeVoulue = null;
+const positions = {};
+const tamponsMusique = new Map(), chargementsMusique = new Map();
 function fichierMusique(f) { return new URL(`../musique/${f}.mp3`, import.meta.url).href; }
-function lancerMorceau(nom, i, fondu) {
-  const liste = LISTES[nom];
-  const audio = new Audio();
-  audio.src = fichierMusique(liste[i % liste.length]);
-  audio.preload = "auto";
-  audio.loop = liste.length === 1;
-  const g = ctx.createGain();
-  try { ctx.createMediaElementSource(audio).connect(g); } catch (e) { return null; }
-  g.connect(busMusique);
-  const t = ctx.currentTime;
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(VOLUMES[nom] ?? 0.55, t + fondu);
-  const l = { nom, i, audio, g, suite: false };
-  // Plusieurs morceaux : le suivant arrive en fondu un peu avant la fin
-  if (liste.length > 1) audio.addEventListener("timeupdate", () => {
-    if (l.suite || lecteur !== l || !audio.duration) return;
-    if (audio.duration - audio.currentTime < 4) { l.suite = true; lecteur = lancerMorceau(nom, i + 1, 4) || l; arreterMorceau(l, 4); }
-  });
-  audio.play().catch(() => {});
-  return l;
+// Un morceau décodé pèse lourd : on garde seulement les deux derniers, en qualité allégée (32 kHz)
+async function tamponMusique(f) {
+  const deja = tamponsMusique.get(f);
+  if (deja) { tamponsMusique.delete(f); tamponsMusique.set(f, deja); return deja; }
+  if (chargementsMusique.has(f)) return chargementsMusique.get(f);
+  const p = (async () => {
+    const r = await fetch(fichierMusique(f));
+    if (!r.ok) throw new Error("musique " + r.status);
+    const octets = await r.arrayBuffer();
+    let dec = ctx;
+    try { dec = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 2, 32000); } catch (e) { /* on décode à la fréquence du jeu */ }
+    const buf = await new Promise((ok, ko) => { const q = dec.decodeAudioData(octets, ok, ko); if (q && q.catch) q.catch(ko); });
+    tamponsMusique.set(f, buf);
+    while (tamponsMusique.size > 2) tamponsMusique.delete(tamponsMusique.keys().next().value);
+    return buf;
+  })();
+  chargementsMusique.set(f, p);
+  try { return await p; } finally { chargementsMusique.delete(f); }
+}
+// Fondu à puissance constante : pas de creux ni de bosse au milieu
+function fondre(g, de, vers, duree) {
+  const t = ctx.currentTime, n = 48, courbe = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const u = i / (n - 1); courbe[i] = vers > de ? de + (vers - de) * Math.sin(u * Math.PI / 2) : vers + (de - vers) * Math.cos(u * Math.PI / 2); }
+  g.gain.cancelScheduledValues(t);
+  try { g.gain.setValueCurveAtTime(courbe, t, duree); } catch (e) { g.gain.setTargetAtTime(vers, t, duree / 3); }
+}
+async function lancerMorceau(nom, i, fondu, depuis = null) {
+  const liste = LISTES[nom], f = liste[i % liste.length], n = ++demande;
+  let buf;
+  try { buf = await tamponMusique(f); } catch (e) { console.warn("Musique indisponible", e); return; }
+  if (n !== demande || !ctx) return; // une autre musique a été demandée entre-temps
+  const s = ctx.createBufferSource(); s.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = 0;
+  s.connect(g); g.connect(busMusique);
+  let pos = depuis ?? positions[f] ?? 0;
+  if (pos > buf.duration - fondu - 12) pos = 0;
+  s.start(0, pos);
+  const vol = VOLUMES[nom] ?? VOLUME_FOND;
+  fondre(g, 0, vol, fondu);
+  const ancien = lecteur;
+  lecteur = { nom, i, f, s, g, vol, t0: ctx.currentTime - pos, duree: buf.duration };
+  arreterMorceau(ancien, fondu);
 }
 function arreterMorceau(l, fondu) {
   if (!l) return;
-  const t = ctx.currentTime;
-  l.g.gain.cancelScheduledValues(t);
-  l.g.gain.setValueAtTime(Math.max(0.0001, l.g.gain.value), t);
-  l.g.gain.linearRampToValueAtTime(0.0001, t + fondu);
-  setTimeout(() => { l.audio.pause(); l.audio.removeAttribute("src"); l.audio.load(); }, fondu * 1000 + 150);
+  positions[l.f] = ctx.currentTime - l.t0;
+  fondre(l.g, Math.max(0.0001, l.g.gain.value), 0, fondu);
+  try { l.s.stop(ctx.currentTime + fondu + 0.1); } catch (e) { /* déjà arrêté */ }
+  l.s.onended = () => { l.s.disconnect(); l.g.disconnect(); };
 }
+// Un peu avant la fin, le morceau suivant arrive en fondu (une liste d'un seul morceau se relaie elle-même)
+setInterval(() => {
+  if (!ctx || !lecteur || lecteur.suite || ctx.state !== "running") return;
+  if (lecteur.duree - (ctx.currentTime - lecteur.t0) < FONDU + 4) { lecteur.suite = true; positions[lecteur.f] = 0; lancerMorceau(lecteur.nom, lecteur.i + 1, FONDU, 0); }
+}, 1000);
 export const Musique = {
   jouer(nom) {
     pisteVoulue = nom;
-    if (!ctx) return;
-    if (LISTES[nom]) {
-      if (lecteur && (lecteur.nom === nom || (LISTES[lecteur.nom] === LISTES[nom]))) {
-        // Lecture refusée plus tôt (pas encore de toucher) : on réessaie
-        if (lecteur.audio.paused) { if (ctx.state === "suspended") ctx.resume(); lecteur.audio.play().catch(() => {}); }
-        return;
-      }
-      clearInterval(planif); pisteCourante = nom;
-      const fondu = RAPIDES.has(nom) ? 0.6 : 3;
-      const ancien = lecteur;
-      lecteur = lancerMorceau(nom, 0, fondu);
-      arreterMorceau(ancien, fondu);
-      return;
-    }
-    if (pisteCourante === nom) return;
-    pisteCourante = nom;
-    clearInterval(planif);
-    if (!nom) return;
-    const P = PISTES[nom];
-    prochaineMesure = ctx.currentTime + 0.1; pas = 0;
-    const duree = 60 / P.tempo;
-    planif = setInterval(() => {
-      while (prochaineMesure < ctx.currentTime + 0.4) {
-        jouerTemps(P, pas, prochaineMesure, duree);
-        prochaineMesure += duree; pas++;
-      }
-    }, 100);
+    if (!ctx || !LISTES[nom]) return;
+    const liste = LISTES[nom];
+    if (listeVoulue === liste) return;
+    listeVoulue = liste;
+    clearTimeout(attente);
+    // Retour rapide à la musique qui jouait encore : rien à changer
+    if (lecteur && LISTES[lecteur.nom] === liste) { demande++; return; }
+    const vif = RAPIDES.has(nom);
+    // On ne change pas de musique pour un simple passage sur un écran
+    attente = setTimeout(() => lancerMorceau(nom, 0, !lecteur ? 2.5 : vif ? FONDU_VIF : FONDU), !lecteur || vif ? 0 : ATTENTE * 1000);
   },
 };
-
-function jouerTemps(P, n, t, d) {
-  const accord = P.accords[Math.floor(n / P.mesure) % P.accords.length];
-  const temps = n % P.mesure;
-  if (temps === 0) {
-    // Nappe
-    for (const iv of accord) {
-      for (const det of [-8, 8]) osc("sawtooth", mtof(P.racine + iv), t, d * P.mesure * 0.95, 0.025, busMusique, { a: d * 1.5, detune: det, filtre: P.rythme ? 1400 : 900, q: 0.7, rev: 0.4 });
-    }
-    osc("sine", mtof(P.racine + accord[0] - 12), t, d * P.mesure * 0.9, 0.12, busMusique, { a: 0.3 });
-  }
-  if (P.rythme) {
-    if (temps % 2 === 0) osc("sine", 150, t, 0.18, 0.5, busMusique, { vers: 45 });
-    if (temps % 2 === 1) bruit(t, 0.12, 0.22, "highpass", 1800, null, busMusique);
-    bruit(t + d / 2, 0.04, 0.08, "highpass", 7000, null, busMusique);
-    const b = P.racine + accord[0] - 12 + (temps === 3 ? 7 : 0);
-    osc("sawtooth", mtof(b), t, d * 0.45, 0.09, busMusique, { filtre: 700, q: 4 });
-    osc("sawtooth", mtof(b), t + d / 2, d * 0.4, 0.06, busMusique, { filtre: 600, q: 4 });
-    if (temps === 0 && Math.random() < 0.5) osc("square", mtof(P.racine + accord[2] + 12), t, d * 0.8, 0.035, busMusique, { filtre: 2000, rev: 0.3 });
-  }
-  // Mélodie au hasard dans la gamme
-  if (Math.random() < (P.rythme ? 0.45 : 0.35)) {
-    const deg = P.gamme[Math.floor(Math.random() * P.gamme.length)];
-    const oct = Math.random() < 0.5 ? 12 : 24;
-    const f = mtof(P.racine + deg + oct);
-    if (P.cloches) { osc("sine", f, t, 2.2, 0.06, busMusique, { rev: 0.9 }); osc("sine", f * 2.76, t, 1.2, 0.02, busMusique, { rev: 0.9 }); }
-    else osc("triangle", f, t + (Math.random() < 0.3 ? d / 2 : 0), d * 1.6, 0.05, busMusique, { rev: 0.6 });
-  }
+// Le jeu se tait dès qu'il n'est plus affiché (autre appli, autre onglet, écran éteint)
+function suivreAffichage() {
+  if (!ctx) return;
+  if (document.hidden) { ctx.suspend(); try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) { /* pas de voix */ } }
+  else ctx.resume();
 }
+document.addEventListener("visibilitychange", suivreAffichage);
+window.addEventListener("pagehide", () => { if (ctx) ctx.suspend(); });

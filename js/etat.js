@@ -31,7 +31,7 @@ export function nouvellePartie() {
     noeuds: {},
     livre: { vus: [], ulDebloque: false, ulChoisi: null },
     combats: { gagnes: 0, perdus: 0, nuls: 0 },
-    reglages: { mode: "temps", son: true, musique: true, chrono: 20, qualite: "haute", combatAuto: false },
+    reglages: { mode: "temps", volMusique: 0.6, volEffets: 1, volVoix: 1, chrono: 20, qualite: "haute", combatAuto: false },
     tourNid: { run: null, record: 0, sommets: 0 },
     intro: true,
     tuto: { etape: "nom" },
@@ -101,6 +101,10 @@ function migrer(o) {
   const base = nouvellePartie();
   for (const k of Object.keys(base)) if (o[k] === undefined) o[k] = base[k];
   for (const k of Object.keys(base.ressources)) if (o.ressources[k] === undefined) o.ressources[k] = 0;
+  // Bêta 0.21 : plus de boutons « activé / coupé », le son se règle avec les curseurs
+  if (o.reglages.musique === false) o.reglages.volMusique = 0;
+  if (o.reglages.son === false) o.reglages.volEffets = 0;
+  delete o.reglages.musique; delete o.reglages.son;
   for (const k of Object.keys(base.reglages)) if (o.reglages[k] === undefined) o.reglages[k] = base.reglages[k];
   if (!o.sources) o.sources = base.sources;
   if (!o.tuto || o.tuto.etape === undefined) o.tuto = { etape: o.intro ? "histoire" : "fini" };
@@ -254,22 +258,25 @@ export const possede = (id) => etat.dragons.some((d) => d.id === id);
 export function plafondNiveau() { return niveauMaxDragon(etat.oeufs.couvoir.niveau); }
 export function gagnerXp(d, xp, percee = false) {
   const avant = { niveau: d.niveau, stade: stadeEffectif(d) };
-  d.xp += xp;
-  let percees = percee ? 1 : 0;
-  // Le couvoir fixe le niveau maximum : au-delà, l'expérience attend qu'on l'améliore
+  // Rien ne se perd : l'XP en trop attend en réserve (xpReserve), comme les rations de l'élément (percees)
+  d.xp += xp + (d.xpReserve || 0); d.xpReserve = 0;
+  if (percee && d.niveau >= NIVEAU_PERCEE) d.percees = (d.percees || 0) + 1;
+  // L'île Mère fixe le niveau maximum : au-delà, l'expérience attend qu'on l'améliore
   const plafond = Math.max(plafondNiveau(), d.niveau);
-  if (d.niveau >= plafond && plafond < NIVEAU_MAX) { d.xp = Math.min(d.xp, xpSuivant(d.niveau)); return { niveaux: 0, evolution: false, plafond: true }; }
   while (d.niveau < plafond && d.xp >= xpSuivant(d.niveau)) {
-    if (d.niveau >= NIVEAU_PERCEE) { if (percees <= 0) { d.xp = xpSuivant(d.niveau); break; } percees--; }
+    if (d.niveau >= NIVEAU_PERCEE) { if (!(d.percees > 0)) break; d.percees--; }
     d.xp -= xpSuivant(d.niveau);
     const ancien = pvMax(d);
     d.niveau += 1;
     d.pv += pvMax(d) - ancien;
   }
-  if (d.niveau >= NIVEAU_MAX) d.xp = 0;
-  return { niveaux: d.niveau - avant.niveau, evolution: stadeEffectif(d) > avant.stade };
+  if (d.niveau >= NIVEAU_MAX) { d.xp = 0; d.percees = 0; }
+  else { const s = xpSuivant(d.niveau); if (d.xp > s) { d.xpReserve = d.xp - s; d.xp = s; } }
+  return { niveaux: d.niveau - avant.niveau, evolution: stadeEffectif(d) > avant.stade, plafond: auPlafond(d) };
 }
-export function attendPercee(d) { return d.niveau >= NIVEAU_PERCEE && d.niveau < NIVEAU_MAX && d.xp >= xpSuivant(d.niveau); }
+// La barre est pleine mais l'île Mère ne permet pas (encore) le niveau suivant
+export function auPlafond(d) { return d.niveau < NIVEAU_MAX && d.niveau >= plafondNiveau() && d.xp >= xpSuivant(d.niveau); }
+export function attendPercee(d) { return d.niveau >= NIVEAU_PERCEE && d.niveau < NIVEAU_MAX && d.xp >= xpSuivant(d.niveau) && !auPlafond(d); }
 
 // Nourriture de l'élément : soigne, donne de l'XP, et fait passer un palier au-delà du niveau 10.
 export function nourrirElement(d) {
@@ -379,6 +386,8 @@ export function finirChantier() {
   etat.oeufs.couvoir.niveau = ch.niveau;
   for (const d of etat.dragons) if (d.chantier) delete d.chantier;
   etat.oeufs.couvoir.chantier = null;
+  // L'XP gardée en réserve sert tout de suite
+  for (const d of etat.dragons) gagnerXp(d, 0);
   noter(`${COUVOIR[ch.niveau].nom} terminé !`);
   return true;
 }

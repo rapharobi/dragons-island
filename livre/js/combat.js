@@ -72,6 +72,8 @@ styles("combat", `
 .cb-modes button { flex: 1; max-width: 130px; padding: 5px 8px; border-radius: 999px; border: 1px solid var(--trait-fort); background: rgba(255,255,255,.04); color: var(--doux); font-size: 12px; font-weight: 600; }
 .cb-modes button.actif { background: var(--ambre); color: #1a1208; border-color: var(--ambre); }
 .cb-auto { justify-items: center; }
+.cb-stop-auto { position: fixed; z-index: 17; right: var(--bord-d); top: calc(var(--haut) + 92px); padding: 8px 13px; border-radius: 999px; border: 1px solid var(--trait-fort); background: rgba(13,14,19,.86); color: var(--doux); font-size: 12px; font-weight: 700; }
+.cb-stop-auto.actif { border-color: #ff8a6a; color: #ffd0c0; background: rgba(120,30,20,.86); box-shadow: 0 0 14px rgba(255,110,80,.35); }
 .points-auto { display: flex; gap: 6px; } .points-auto i { width: 8px; height: 8px; border-radius: 50%; background: var(--ambre); animation: pulse-auto 1s infinite; } .points-auto i:nth-child(2) { animation-delay: .2s; } .points-auto i:nth-child(3) { animation-delay: .4s; }
 @keyframes pulse-auto { 50% { opacity: .2; transform: scale(.6); } }
 .cb-tri { display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 12px; }
@@ -1200,6 +1202,8 @@ function debutTour() {
 }
 
 function rendreHaut() {
+  // Le bouton d'arrêt de l'auto suit l'affichage du haut : il est donc là à tout moment du combat
+  setTimeout(() => { if (!C || C.fini || !ui) { ui && ui.querySelector(".cb-stop-auto")?.remove(); return; } const x = ui.querySelector(".cb-stop-auto"); if (x) x.remove(); if (modeChoix() === "auto" || !ui.querySelector(".cb-bas")) ui.append(boutonAuto()); }, 0);
   const h = el("div", { class: "cb-haut" });
   const cote = (i) => el("div", { class: "score panneau" + (i ? " droite" : "") },
     el("div", { class: "nom" }, C.noms[i]),
@@ -1216,6 +1220,19 @@ const MODES_CHOIX = [["manuel", "Manuel"], ["semi", "Semi-auto"], ["auto", "Auto
 function modeChoix() { if (C.mode === "ami") return "manuel"; return E().reglages.modeCombat || "manuel"; }
 function barreModes(joueur) {
   return el("div", { class: "cb-modes" }, MODES_CHOIX.map(([k, n]) => el("button", { class: modeChoix() === k ? "actif" : "", onclick: () => { Son.clic(); changer((s) => { s.reglages.modeCombat = k; }); rendreChoix(joueur); } }, n)));
+}
+// Pendant les attaques aussi : un bouton flottant coupe le mode auto (l'écran de choix revient au tour suivant)
+function boutonAuto() {
+  if (!C || C.mode === "ami" || C.mode === "ligne") return el("span", { hidden: true });
+  const auto = modeChoix() === "auto";
+  const b = el("button", { class: "cb-stop-auto" + (auto ? " actif" : ""), onclick: () => {
+    Son.clic();
+    changer((s) => { if (auto) s.reglages.modeCombat = s.reglages.modeAvantAuto && s.reglages.modeAvantAuto !== "auto" ? s.reglages.modeAvantAuto : "manuel"; else { s.reglages.modeAvantAuto = modeChoix(); s.reglages.modeCombat = "auto"; } });
+    // En plein choix : on affiche tout de suite le bon panneau ; pendant une attaque, ce sera au prochain tour
+    if (ui.querySelector(".cb-bas") && !C.choix[0]) rendreChoix(0);
+    else { const x = ui.querySelector(".cb-stop-auto"); if (x) x.replaceWith(boutonAuto()); if (!auto) ui.querySelector(".fiche-coup")?._suite?.(); }
+  } }, auto ? "■ Arrêter l'auto" : "▶ Auto");
+  return b;
 }
 // Auto : l'ordinateur choisit le meilleur coup pour toi
 function choixAuto(joueur) {
@@ -1791,7 +1808,7 @@ function finCombatInterne(raison) {
     forfait ? el("p", { style: { margin: 0 } }, `${C.noms[1]} ${raison === "abandon" ? "a abandonné" : "a quitté la partie"}.`) : null,
     el("p", { style: { margin: 0 } }, `Dégâts infligés : ${t0} contre ${t1}.`),
     enLigne ? el("p", { class: "doux", style: { margin: 0, fontSize: "12px" } }, "Défi amical : pas d'expérience ni de butin, et tes dragons gardent tous leurs PV.") : null,
-    progres.length ? el("div", {}, el("div", { class: "etiquette" }, "Expérience"), ...progres.map((p) => el("div", { style: { fontSize: "13px" } }, `${p.nom} : +${p.xp} XP` + (p.niveaux ? ` · niveau ${p.niveau} !` : "") + (p.evolution ? " · évolution !" : "")))) : null,
+    progres.length ? el("div", {}, el("div", { class: "etiquette" }, "Expérience"), ...progres.map((p) => el("div", { style: { fontSize: "13px" } }, `${p.nom} : +${p.xp} XP` + (p.niveaux ? ` · niveau ${p.niveau} !` : p.plafond ? " · en réserve (niveau max de l'île Mère)" : "") + (p.evolution ? " · évolution !" : "")))) : null,
     gains.length ? el("div", {}, el("div", { class: "etiquette" }, "Butin"), el("div", { style: { fontSize: "13px" } }, gains.join(" · "))) : null,
     el("details", {}, el("summary", { class: "doux", style: { cursor: "pointer" } }, "Détail des tours"), el("div", { style: { fontSize: "12px", display: "grid", gap: "3px", marginTop: "6px" } }, C.historique.map((h) => el("div", { class: "num" }, `T${h.tour} · ${h.a} −${h.d1} / ${h.b} −${h.d2}`)))),
     C.mode === "tour" ? null : blocSoins(),

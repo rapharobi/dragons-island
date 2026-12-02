@@ -19,7 +19,8 @@ const etroit = () => window.innerWidth / window.innerHeight < 0.8;
 styles("archipel", `
 .ar-titre { position: fixed; z-index: 14; top: calc(var(--hud) + var(--tuto, 0px) + 8px); left: 0; right: 0; text-align: center; pointer-events: none; padding: 0 var(--bord-d) 0 var(--bord-g); }
 .ar-titre .etiquette { color: var(--ambre); }
-.ar-titre h2 { font-size: clamp(22px, 5.5vw, 34px); text-shadow: 0 2px 18px rgba(0,0,0,.7); }
+.ar-titre h2 { font-size: clamp(19px, 4.8vw, 30px); }
+.ar-titre > div { display: inline-block; padding: 5px 16px 7px; border-radius: 14px; background: rgba(14,12,24,.82); border: 1px solid rgba(242,181,68,.3); }
 .ar-etiqs { position: fixed; inset: 0; pointer-events: none; z-index: 13; }
 .ar-etiq { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; display: grid; justify-items: center; gap: 1px; padding: 5px 10px 6px; border-radius: 12px;
   background: linear-gradient(180deg, rgba(30, 24, 48, .92), rgba(14, 12, 24, .92)); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); color: var(--texte); white-space: nowrap;
@@ -458,20 +459,39 @@ function majEtiquettes() {
   if (!calque || !calque.isConnected || ctxJeu.moteur.decor !== A) return;
   const fiche = document.querySelector(".ar-fiche");
   const basMax = fiche ? fiche.getBoundingClientRect().top - 6 : window.innerHeight - 86;
-  const hautMin = (document.querySelector(".ar-titre:not([hidden])")?.getBoundingClientRect().bottom || document.getElementById("hud")?.getBoundingClientRect().bottom || 0) + 26;
+  const hautMin = (document.querySelector(".ar-titre:not([hidden])")?.getBoundingClientRect().bottom || document.getElementById("hud")?.getBoundingClientRect().bottom || 0) + 48;
+  const place = [];
   for (const def of ILES_COMBAT) {
     let e = etiqs.get(def.id);
     if (!e) { e = el("button", { class: "ar-etiq", style: { "--c": def.c }, onclick: () => choisir(def.id) }, el("b", {}, def.nom), el("small")); calque.append(e); etiqs.set(def.id, e); }
     const l = A.lieux[def.id];
     const p = versEcran(l.g.position.clone().add(new T.Vector3(0, l.haut + 0.2, 0)), A.camera);
-    const ok = p.devant && p.y < basMax && p.y > hautMin && p.x > -40 && p.x < window.innerWidth + 40 && (!choisie || choisie === def.id);
+    const ok = p.devant && p.y < basMax && p.y > hautMin - 150 && p.x > -40 && p.x < window.innerWidth + 40 && (!choisie || choisie === def.id);
     e.hidden = !ok;
     if (!ok) continue;
     const demi = (e.offsetWidth || 120) / 2 + 6;
-    e.style.left = Math.round(Math.max(demi, Math.min(window.innerWidth - demi, p.x))) + "px"; e.style.top = Math.round(p.y) + "px";
+    place.push({ e, x: Math.max(demi, Math.min(window.innerWidth - demi, p.x)), y: p.y, y0: p.y, l: demi, h: (e.offsetHeight || 40) + 8 });
     const [txt, ferme, chaud] = statutFn(def.id);
     const s = e.querySelector("small"); if (s.textContent !== txt) s.textContent = txt;
     e.classList.toggle("ferme", !!ferme); e.classList.toggle("chaud", !!chaud); e.classList.toggle("choisi", choisie === def.id);
+  }
+  // Deux étiquettes qui se touchent s'écartent (vers le haut pour celle du fond, vers le bas pour l'autre)
+  place.sort((a, b) => a.y - b.y);
+  for (let tour = 0; tour < 12; tour++) {
+    let bouge = false;
+    for (let i = 0; i < place.length; i++) for (let j = i + 1; j < place.length; j++) {
+      const a = place[i], b = place[j];
+      const dx = a.l + b.l - 8 - Math.abs(a.x - b.x), dy = (a.y <= b.y ? b.h : a.h) - Math.abs(a.y - b.y);
+      if (dx <= 0 || dy <= 0) continue;
+      bouge = true;
+      if (a.y <= b.y) { a.y -= dy / 2; b.y += dy / 2; } else { a.y += dy / 2; b.y -= dy / 2; }
+    }
+    for (const p of place) p.y = Math.max(hautMin, Math.min(basMax, p.y));
+    if (!bouge) break;
+  }
+  for (const p of place) {
+    p.e._dy = (p.e._dy ?? p.y - p.y0) + ((p.y - p.y0) - (p.e._dy ?? p.y - p.y0)) * 0.25;
+    p.e.style.left = Math.round(p.x) + "px"; p.e.style.top = Math.round(p.y0 + p.e._dy) + "px";
   }
 }
 
@@ -509,7 +529,7 @@ export function ouvrirArchipel(ctx, racine, quandChoix, opts = {}) {
   vueEnsemble();
   A.vue.zoom = 0.7; A.vue.cible.copy(A.voulu.cible);
   ui.innerHTML = "";
-  ui.append(el("div", { class: "ar-titre" }, el("div", { class: "etiquette" }, "Combat"), el("h2", {}, "Le continent des mages")));
+  ui.append(el("div", { class: "ar-titre" }, el("div", {}, el("div", { class: "etiquette" }, "Combat"), el("h2", {}, "Le continent des mages"))));
   calque = el("div", { class: "ar-etiqs" }); ui.append(calque); etiqs.clear();
   if (opts.lieu) setTimeout(() => choisir(opts.lieu), 50);
 }
