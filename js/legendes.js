@@ -30,7 +30,7 @@ export const QUETES = [
     recit: "Une bande de pillards rôde dans les brumes autour de l'île Mère. Leur chef, Grakk, veut voler tes œufs.",
     etapes: [
       { type: "duel", nom: "Éclaireurs des brumes", texte: "Deux dragons éclaireurs te barrent la route.", ennemis: [["micho", 3], ["neve", 3]] },
-      { type: "base", nom: "Camp des pillards", texte: "Leur camp flotte à la lisière des brumes. Rase-le !", niveau: 2 },
+      { type: "base", nom: "Camp des pillards", texte: "Leur camp de bois se cache à la lisière des brumes. Enfonce la porte !", niveau: 2 },
       { type: "duel", nom: "Les Jumeaux de cendre", texte: "Deux dragons de feu jumeaux, rapides et rusés.", ennemis: [["pyrok", 4], ["braisil", 4], ["ruisselin", 3]] },
       { type: "base", nom: "Forteresse des brumes", texte: "La forteresse de Grakk, protégée par des tours.", niveau: 3 },
       { type: "chef", nom: "Grakk le Pillard", texte: "Le chef des pillards et ses dragons les plus féroces.", ennemis: [["cendrak", 6], ["stalak", 5], ["coralys", 5]], pv: 1.2 },
@@ -41,7 +41,7 @@ export const QUETES = [
     recit: "Des mages en robe noire gèlent les sources des îles. Ils prient un dragon de glace oublié.",
     etapes: [
       { type: "duel", nom: "Gardiens du givre", texte: "Les dragons gardiens du culte, tous de glace.", ennemis: [["givrelin", 7], ["frimas", 7], ["neve", 6]] },
-      { type: "base", nom: "Le Sanctuaire gelé", texte: "Le sanctuaire du culte, sur une île de glace.", niveau: 4 },
+      { type: "base", nom: "Le Sanctuaire gelé", texte: "Le sanctuaire du culte, entouré de glace noire.", niveau: 4 },
       { type: "duel", nom: "Les Sœurs de l'hiver", texte: "Trois prêtresses et leurs dragons.", ennemis: [["glaciarque", 8], ["crysalis", 8], ["abyssor", 7]] },
       { type: "base", nom: "La Citadelle de glace noire", texte: "Le cœur du culte : des murs de glace noire.", niveau: 5 },
       { type: "chef", nom: "Morvane, la Prêtresse noire", texte: "Elle a réveillé un blizzard vivant.", ennemis: [["blizzar", 10], ["glaciarque", 9], ["stalak", 9], ["tsunagi", 8]], pv: 1.25 },
@@ -74,7 +74,7 @@ export const QUETES = [
     recit: "Au-delà du continent, là où la carte s'arrête, une ombre dévore les îles une à une. Yboo en tremble : c'est le quatrième élément.",
     etapes: [
       { type: "duel", nom: "Les Ombres errantes", texte: "Des dragons vidés de leur couleur, possédés par l'ombre.", ennemis: [["pyrok", 19], ["stalak", 19], ["abyssor", 19], ["ignivelle", 19]] },
-      { type: "base", nom: "La Brèche", texte: "Une île déchirée par l'ombre, hérissée de tours noires.", niveau: 10 },
+      { type: "base", nom: "La Brèche", texte: "Une plaine déchirée par l'ombre, hérissée de tours noires.", niveau: 10 },
       { type: "duel", nom: "Les Sentinelles du vide", texte: "Les gardiens du Néant.", ennemis: [["fournaise", 20], ["crysalis", 20], ["tsunagi", 20], ["cendrak", 20]] },
       { type: "base", nom: "Le Sanctuaire du Néant", texte: "La dernière forteresse avant le cœur.", niveau: 10 },
       { type: "chef", nom: "Le Dragon sans Nom", texte: "Le boss final. Il ne peut être vaincu qu'avec tes meilleurs dragons, tous au sommet de leur puissance.", ennemis: [["solarion", 20], ["blizzar", 20], ["vorasque", 20], ["fournaise", 20], ["marenith", 20]], pv: 1.8, final: true },
@@ -144,7 +144,7 @@ export function blocLegendes(lancer, refaire) {
   Q.etapes.forEach((et, s) => {
     const suivante = s === p, fait = s < p;
     const icone = et.type === "base" ? "🏰" : et.type === "chef" ? (et.final ? "🌑" : "👑") : "⚔️";
-    const detail = et.type === "base" ? `Attaque de base · niveau ${et.niveau}` : `${et.ennemis.length} dragons · niveau ${Math.max(...et.ennemis.map((x) => x[1]))}${et.pv ? " · renforcés" : ""}`;
+    const detail = et.type === "base" ? `Bastion à prendre · niveau ${et.niveau}` : `${et.ennemis.length} dragons · niveau ${Math.max(...et.ennemis.map((x) => x[1]))}${et.pv ? " · renforcés" : ""}`;
     etapes.append(el("div", { class: `lg-e ${fait ? "fait" : ""} ${suivante ? "suivante" : ""}` }, el("span", { class: "i" }, fait ? "✓" : icone),
       el("div", {}, el("b", {}, s <= p ? et.nom : "???"), el("small", {}, s <= p ? `${detail}. ${et.texte}` : "Termine l'étape précédente.")),
       suivante ? el("button", { class: "btn principal petit", onclick: () => lancer(quoi, s, et) }, et.type === "base" ? "Attaquer" : "Combattre") : el("span")));

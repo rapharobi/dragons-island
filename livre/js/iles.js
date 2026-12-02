@@ -136,53 +136,10 @@ const GAINS = {
   arbre_mort: { brindilles: 8 }, basalte: { pierres: 4, obsidienne: 2 }, sapin: { brindilles: 6, rations: 1 }, bloc_glace: { pierres: 3, givrite: 2 }, palmier: { brindilles: 5, rations: 3 },
 };
 const CENTRE = { feu: [-0.8, -1.2, 3.6], glace: [0.4, 0.6, 2.8], eau: [0, 0, 1.4] };
-const POS_SOURCE = { feu: [-0.8, -1.2], glace: [0.4, 0.6], eau: [0, 0] };
+export const POS_SOURCE = { feu: [-0.8, -1.2], glace: [0.4, 0.6], eau: [0, 0] };
 
-function construireDecor() {
-  const scene = new T.Scene();
-  scene.fog = new T.Fog(0x241e36, 70, 230);
-  const sky = ciel(0x080c20, 0x3e3050, 0x140e1a, 340);
-  scene.add(sky);
-  const lum = eclairage(scene, { ciel: 0xa8b8e8, sol: 0x3a2838, hemi: 0.6, soleil: 0xffd8b8, force: 1.05, zoneOmbre: 18, carte: 2048, x: 14, y: 22, z: 10 });
-  const ng = new T.PlaneGeometry(560, 560, 50, 50);
-  const np = ng.attributes.position;
-  for (let i = 0; i < np.count; i++) np.setZ(i, Math.sin(np.getX(i) * 0.08) * Math.cos(np.getY(i) * 0.07) * 3 + Math.random() * 0.8);
-  ng.computeVertexNormals();
-  const nuages = new T.Mesh(ng, new T.MeshStandardMaterial({ color: 0x3a3050, flatShading: true, roughness: 1, transparent: true, opacity: 0.92 }));
-  nuages.rotation.x = -Math.PI / 2; nuages.position.y = -24; scene.add(nuages);
-  const sg = new T.BufferGeometry(); const sp = [];
-  for (let i = 0; i < 700; i++) { const a = Math.random() * Math.PI * 2, b = Math.random() * 0.45 + 0.1, R = 320; sp.push(Math.cos(a) * Math.cos(b) * R, Math.sin(b) * R, Math.sin(a) * Math.cos(b) * R); }
-  sg.setAttribute("position", new T.Float32BufferAttribute(sp, 3));
-  scene.add(new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: 1.1, fog: false })));
-
-  const camera = new T.PerspectiveCamera(42, 1, 0.1, 760);
-  const orbite = new Orbite(camera, document.getElementById("scene3d"));
-  orbite.min = 2; orbite.max = 140; orbite.phiMax = 1.45;
-  orbite.deplacement = true;
-  orbite.limite = { centre: new T.Vector3(0, 0, 0), rayon: 40 };
-  orbite.viser(new T.Vector3(0, 0, 0), 90, 0.3, 0.95);
-  orbite.surDeplacement = () => { if (D && D.suivi) { D.suivi = null; majBoutons(); } };
-
-  const iles = {};
-  for (const elx of ["feu", "glace", "eau"]) {
-    const g = construireIle(elx);
-    g.position.copy(POS_ILES[elx]);
-    scene.add(g);
-    iles[elx] = { groupe: g, noeuds: [], source: null, niveauSource: -1, sol: g.userData.sol };
-    iles[elx].obstacles = obstaclesIle(g, elx);
-  }
-  const centre = construireCentre();
-  scene.add(centre.groupe);
-  const ponts = {};
-  for (const elx of ["feu", "glace", "eau"]) {
-    const dir = POS_ILES[elx].clone().setY(0).normalize();
-    const a = dir.clone().multiplyScalar(RAYON_CENTRE - 0.25).setY(-0.05);
-    const angLocal = Math.atan2(-dir.z, -dir.x);
-    const rb = rayonBord(elx, angLocal) - 0.4;
-    const b = POS_ILES[elx].clone().sub(dir.clone().multiplyScalar(rb)); b.y += iles[elx].sol(Math.cos(angLocal) * rb, Math.sin(angLocal) * rb) - 0.05;
-    scene.add(pont(a, b));
-    ponts[elx] = { a: a.clone(), b: b.clone(), g: scene.children[scene.children.length - 1] };
-  }
+// Buissons, rochers, arbres, épaves et récifs : les mêmes sur les îles de tout le monde
+export function garnirIles(iles, decorSeul = false) {
   for (const elx of ["feu", "glace", "eau"]) {
     NOEUDS[elx].forEach(([type, ang], i) => {
       const n = construireNoeud(type, elx, i * 31 + elx.length);
@@ -242,6 +199,55 @@ function construireDecor() {
       iles.eau.noeuds.push({ objet: n, cle });
     });
   }
+  // Sur le village d'un autre, on ne récolte pas
+  if (decorSeul) for (const ile of Object.values(iles)) for (const n of ile.noeuds) { delete n.objet.userData.action; }
+}
+function construireDecor() {
+  const scene = new T.Scene();
+  scene.fog = new T.Fog(0x241e36, 70, 230);
+  const sky = ciel(0x080c20, 0x3e3050, 0x140e1a, 340);
+  scene.add(sky);
+  const lum = eclairage(scene, { ciel: 0xa8b8e8, sol: 0x3a2838, hemi: 0.6, soleil: 0xffd8b8, force: 1.05, zoneOmbre: 18, carte: 2048, x: 14, y: 22, z: 10 });
+  const ng = new T.PlaneGeometry(560, 560, 50, 50);
+  const np = ng.attributes.position;
+  for (let i = 0; i < np.count; i++) np.setZ(i, Math.sin(np.getX(i) * 0.08) * Math.cos(np.getY(i) * 0.07) * 3 + Math.random() * 0.8);
+  ng.computeVertexNormals();
+  const nuages = new T.Mesh(ng, new T.MeshStandardMaterial({ color: 0x3a3050, flatShading: true, roughness: 1, transparent: true, opacity: 0.92 }));
+  nuages.rotation.x = -Math.PI / 2; nuages.position.y = -24; scene.add(nuages);
+  const sg = new T.BufferGeometry(); const sp = [];
+  for (let i = 0; i < 700; i++) { const a = Math.random() * Math.PI * 2, b = Math.random() * 0.45 + 0.1, R = 320; sp.push(Math.cos(a) * Math.cos(b) * R, Math.sin(b) * R, Math.sin(a) * Math.cos(b) * R); }
+  sg.setAttribute("position", new T.Float32BufferAttribute(sp, 3));
+  scene.add(new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: 1.1, fog: false })));
+
+  const camera = new T.PerspectiveCamera(42, 1, 0.1, 760);
+  const orbite = new Orbite(camera, document.getElementById("scene3d"));
+  orbite.min = 2; orbite.max = 140; orbite.phiMax = 1.45;
+  orbite.deplacement = true;
+  orbite.limite = { centre: new T.Vector3(0, 0, 0), rayon: 40 };
+  orbite.viser(new T.Vector3(0, 0, 0), 90, 0.3, 0.95);
+  orbite.surDeplacement = () => { if (D && D.suivi) { D.suivi = null; majBoutons(); } };
+
+  const iles = {};
+  for (const elx of ["feu", "glace", "eau"]) {
+    const g = construireIle(elx);
+    g.position.copy(POS_ILES[elx]);
+    scene.add(g);
+    iles[elx] = { groupe: g, noeuds: [], source: null, niveauSource: -1, sol: g.userData.sol };
+    iles[elx].obstacles = obstaclesIle(g, elx);
+  }
+  const centre = construireCentre();
+  scene.add(centre.groupe);
+  const ponts = {};
+  for (const elx of ["feu", "glace", "eau"]) {
+    const dir = POS_ILES[elx].clone().setY(0).normalize();
+    const a = dir.clone().multiplyScalar(RAYON_CENTRE - 0.25).setY(-0.05);
+    const angLocal = Math.atan2(-dir.z, -dir.x);
+    const rb = rayonBord(elx, angLocal) - 0.4;
+    const b = POS_ILES[elx].clone().sub(dir.clone().multiplyScalar(rb)); b.y += iles[elx].sol(Math.cos(angLocal) * rb, Math.sin(angLocal) * rb) - 0.05;
+    scene.add(pont(a, b));
+    ponts[elx] = { a: a.clone(), b: b.clone(), g: scene.children[scene.children.length - 1] };
+  }
+  garnirIles(iles);
   D = {
     scene, camera, orbite, iles, centre, sky, nuages, lum, ponts, forteresse: null, forteresseNiv: null,
     dragons: new Map(),

@@ -1,17 +1,19 @@
-// Attaquer un village : un village ennemi construit comme le tien — trois îles élémentaires autour d'une
-// quatrième, celle du couvoir. On trouve un adversaire de son niveau (un mage IA en attendant les vrais joueurs),
+// Attaquer un village : celui d'un mage de ton niveau, sur de vraies îles (mêmes îles, mêmes sources, mêmes nids que
+// chez toi), ou un bastion au sol du mode histoire (mondes.js construit le champ de bataille, ici on se bat).
 // puis on pose ses dragons où l'on veut. Sur une île que son élément domine (Feu sur Glace…), un dragon frappe
 // +40 % et les défenseurs y sont plus faibles contre lui. Les dragons ennemis défendent ; ceux qui volent se
 // battent en vol. Étoiles : la moitié du village détruite, le couvoir détruit, tout le village détruit.
 import { E, changer, noter, maintenant } from "./etat.js";
 import { bonusMage } from "./mage.js";
 import { PAR_ID, DRAGONS, ELEMENTS, pvMax, stadeEffectif, stadeDuNiveau, habitatDe } from "./regles.js";
-import { construireIleEnnemie, construireForteresse, construireCouvoir, construireCentre, pont, sapin, palmier, arbreMort, arbreRond, RAYON_CENTRE } from "./monde.js";
-import { ciel, eclairage, Orbite, versEcran } from "./scene.js";
+import { construireVillageReel, construireBastion, villageDe, butinDe, barre3D } from "./mondes.js";
+import { versEcran } from "./scene.js";
 import { construireDragon } from "./modele.js";
 import { Animateur } from "./anim.js";
-import { mat, mesh, rng } from "./outils3d.js";
-import { BATIMENTS, modeleBatiment } from "./village.js";
+import { mat, mesh } from "./outils3d.js";
+import { BATIMENTS } from "./village.js";
+import { niveauMage, rang as rangMage } from "./mage.js";
+import { logo } from "./logos.js";
 import { el, styles, toast, modale, fermerModale } from "./ui.js";
 import { Son, Musique } from "./son.js";
 import { adversaire, trophees } from "./ligues.js";
@@ -21,8 +23,6 @@ const T = window.THREE;
 let A = null, ctxJeu = null;
 const etroit = () => window.innerWidth / window.innerHeight < 0.8;
 const ELS = ["feu", "glace", "eau"];
-const ANGLES = { feu: -Math.PI / 2, glace: (150 * Math.PI) / 180, eau: (30 * Math.PI) / 180 };
-const DIST = 15.5, R_ILE = 7.4, DUREE = 150;
 const COUL = { feu: 0xff7a2a, glace: 0x9fe8ff, eau: 0x48c8e0 };
 const domine = (a, b) => ELEMENTS[a].bat.includes(b);
 
@@ -53,97 +53,28 @@ styles("attaque", `
 .at-sort:disabled { opacity: .4; }
 .at-combo { position: absolute; transform: translate(-50%, -50%); font: 800 20px var(--titre); color: #ffe08a; text-shadow: 0 2px 0 #7a3a10, 0 0 14px rgba(255,180,80,.8); animation: gain 0.9s ease-out forwards; pointer-events: none; }
 .at-etoiles { font-size: 34px; letter-spacing: 6px; text-align: center; color: var(--ambre); }
+.at-fiche { position: fixed; z-index: 19; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 12px); width: min(460px, calc(100vw - 20px)); padding: 14px; display: grid; gap: 10px; }
+.at-mage { display: grid; grid-template-columns: 48px 1fr; gap: 11px; align-items: center; } .at-mage .sceau { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font: 700 19px var(--titre); color: #1d1206; background: radial-gradient(circle at 35% 28%, #fff4d0, #ffcf6a 55%, #c9702a); } .at-mage b { display: block; font: 700 19px var(--titre); } .at-mage small { color: var(--doux); }
+.at-infos { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; } .at-infos span { padding: 3px 8px; border-radius: 8px; background: rgba(255,255,255,.06); }
+.at-boutons { display: flex; gap: 8px; justify-content: flex-end; } .at-boutons .principal { flex: 1; }
+.at-attente { z-index: 60; } .at-loupe { font-size: 54px; animation: at-loupe 1.4s ease-in-out infinite; } @keyframes at-loupe { 50% { transform: scale(1.18) rotate(8deg); filter: drop-shadow(0 0 24px #b48aff); } }
 .at-trouve { display: grid; gap: 8px; text-align: center; }
 .at-trouve .nom { font-family: var(--titre); font-size: 22px; color: var(--ambre); }
 .at-trouve .infos { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; font-size: 12px; }
 .at-trouve .infos span { padding: 3px 8px; border-radius: 8px; background: rgba(255,255,255,.06); }
 `);
 
-// Niveau du village adverse : à ton niveau (couvoir et dragons), un peu plus fort avec tes victoires
-export function niveauVillage() {
-  const e = E();
-  const moy = e.dragons.length ? e.dragons.reduce((s, d) => s + d.niveau, 0) / e.dragons.length : 1;
-  const v = (e.attaques && e.attaques.victoires) || 0;
-  return Math.max(1, Math.min(10, Math.round(e.oeufs.couvoir.niveau + 1 + moy / 4 + Math.min(2, v / 4) - 0.5)));
-}
+// Les villages adverses ont ton niveau de mage ; « n » est l'échelle interne des combats (1 à 10)
+export function niveauVillage() { return Math.max(1, Math.min(10, Math.round(1 + (niveauMage() - 1) * 9 / 20))); }
 
 // ---------- Barres de vie ----------
-function barre3D(l) {
-  const g = new T.Group(), geo = new T.PlaneGeometry(1, 0.1);
-  const fond = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0x1a1010, transparent: true, opacity: 0.8, depthTest: false }));
-  const plein = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0x6fd68a, depthTest: false }));
-  fond.scale.x = plein.scale.x = l; plein.position.z = 0.001; fond.renderOrder = 10; plein.renderOrder = 11;
-  g.add(fond, plein); g.userData = { plein, l };
-  return g;
-}
 function regler(b, k, cam, ennemi) { const p = b.userData.plein; k = Math.max(0, k); p.scale.x = Math.max(0.001, k) * b.userData.l; p.position.x = -(1 - k) * b.userData.l / 2; p.material.color.setHex(ennemi ? (k > 0.5 ? 0xff7a5a : 0xff3a3a) : k > 0.5 ? 0x6fd68a : k > 0.25 ? 0xf2b544 : 0xff5a4a); b.quaternion.copy(cam.quaternion); }
 
-// ---------- Le village ennemi ----------
-function centreIle(elx) { const a = ANGLES[elx]; return new T.Vector3(Math.cos(a) * DIST, 0, Math.sin(a) * DIST); }
-function decorIle(g, elx, r) {
-  const fab = elx === "feu" ? () => arbreMort(r) : elx === "glace" ? () => sapin(r, true) : () => (r() < 0.6 ? palmier(r) : arbreRond(r, 0x3a8a4a));
-  for (let k = 0; k < 7; k++) { const a = r() * 6.28, d = R_ILE * (0.72 + r() * 0.2); const t = fab(); t.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); g.add(t); }
-}
-function construireVillage(n, moy, compo = null) {
-  const scene = new T.Scene();
-  scene.fog = new T.Fog(0x241e36, 50, 140);
-  scene.add(ciel(0x0a0c20, 0x4a3050, 0x140e1a, 220));
-  const lum = eclairage(scene, { ciel: 0xb8c8f0, sol: 0x3a2838, hemi: 0.75, soleil: 0xffd8b8, force: 1.3, zoneOmbre: 26, carte: 2048, x: 12, y: 22, z: 8 });
-  const camera = new T.PerspectiveCamera(etroit() ? 55 : 44, 1, 0.1, 400);
-  const orbite = new Orbite(camera, document.getElementById("scene3d"));
-  orbite.min = 8; orbite.max = 95; orbite.phiMax = 1.3; orbite.deplacement = true;
-  orbite.limite = { centre: new T.Vector3(0, 0, 0), rayon: 30 };
-  const r = rng(n * 97 + 13);
-  // Le rocher du couvoir et sa forteresse
-  const centre = construireCentre(); scene.add(centre.groupe);
-  const nivC = compo ? Math.min(4, compo.c) : Math.min(4, Math.floor(n / 2));
-  const fort = construireForteresse(nivC); scene.add(fort);
-  const autel = construireCouvoir(nivC); scene.add(autel);
-  const iles = {};
-  for (const elx of ELS) {
-    const g = new T.Group(); g.position.copy(centreIle(elx)); scene.add(g);
-    g.add(construireIleEnnemie(elx, R_ILE, 300 + n * 7 + elx.length));
-    decorIle(g, elx, r);
-    // Pont jusqu'au rocher central
-    const dir = centreIle(elx).normalize();
-    const a = dir.clone().multiplyScalar(RAYON_CENTRE - 0.3).setY(-0.05), b = dir.clone().multiplyScalar(DIST - R_ILE + 0.5).setY(-0.05);
-    scene.add(pont(a, b));
-    iles[elx] = { g, elx, c: centreIle(elx), bout: b.clone().setY(0), porte: a.clone().setY(0) };
-  }
-  // Bâtiments : tours, fermes, entrepôts, répartis sur les trois îles
-  const bats = [];
-  const tours = { feu: "tourLave", glace: "tourGivre", eau: "tourEau" };
-  const prod = ["scierie", "carriere", "verger"];
-  ELS.forEach((elx, k) => {
-    let types = [], niveaux = null;
-    if (compo) { const l = compo.b.filter((x) => x[2] === elx && BATIMENTS[x[0]]); types = l.map((x) => x[0]); niveaux = l.map((x) => x[1]); }
-    else {
-      for (let i = 0; i < Math.min(2, Math.ceil(n / 3)); i++) types.push(tours[elx]);
-      types.push(prod[k]);
-      if (n >= 3) types.push(prod[(k + 1) % 3]);
-      if (n >= 2 && k === 0) types.push("entrepot");
-      if (n >= 5) types.push("entrepot");
-    }
-    types.forEach((type, i) => {
-      const a = (i / types.length) * Math.PI * 2 + r() * 0.5, d = 2.4 + r() * 2.6;
-      const nv = niveaux ? Math.max(1, Math.min(5, niveaux[i])) : Math.max(1, Math.min(5, Math.ceil(n / 2) + (r() < 0.3 ? 1 : 0)));
-      const g = modeleBatiment(type, nv, elx);
-      const w = iles[elx].c.clone().add(new T.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d));
-      g.position.copy(w); g.rotation.y = r() * 6;
-      const zone = new T.Mesh(new T.CylinderGeometry(1.1, 1.1, 2.4, 8), new T.MeshBasicMaterial({ visible: false })); zone.position.y = 1; g.add(zone);
-      g.userData.cible = bats.length;
-      const b3 = barre3D(1.2); b3.position.y = 2.8; g.add(b3);
-      scene.add(g);
-      const pv = BATIMENTS[type].pv * (1 + 0.3 * (nv - 1)) * 1.3;
-      bats.push({ type, nv, g, pv, max: pv, barre: b3, recharge: r(), w, ile: elx, element: elx, chute: 0 });
-    });
-  });
-  const pvC = 900 + 320 * n;
-  const bc = barre3D(3); bc.position.y = 5.2; fort.add(bc);
-  fort.traverse((o) => { o.userData.cible = "couvoir"; });
-  const couvoir = { type: "couvoir", g: fort, pv: pvC, max: pvC, barre: bc, w: new T.Vector3(0, 0, 0), ile: "centre", element: null, tourelles: (fort.userData.tourelles || []).map((c) => ({ c, recharge: Math.random() })) };
-  return { scene, camera, orbite, lum, iles, bats, couvoir, fort, autel, parts: [], tirs: [], unites: [], defenseurs: [], effets: [], t: 0, n, moy, secousse: 0 };
-}
+// ---------- Le relief ----------
+// Hauteur du sol sous un point, et point posé à une hauteur au-dessus du sol
+const solA = (x, z) => A.terrain.sol(x, z);
+const au = (p, h = 0) => new T.Vector3(p.x, solA(p.x, p.z) + h, p.z);
+const sousPied = (u) => (u.pontY !== undefined ? u.pontY : solA(u.m.position.x, u.m.position.z));
 
 // ---------- Dragons (les tiens et les défenseurs) ----------
 function creerUnite(id, niveau, camp, opts = {}) {
@@ -159,56 +90,22 @@ function creerUnite(id, niveau, camp, opts = {}) {
   const anim = new Animateur(rig);
   const vol = rig.ailes && rig.ailes.length > 0 && stade >= 1 && habitatDe(id) !== "fond";
   const d = opts.d || { id, niveau, nid: 2, armure: null };
-  const pv = Math.round(pvMax(d) * (camp === "moi" ? 2.2 : 1.9));
+  const pv = Math.round(pvMax(d) * (camp === "moi" ? (A.bastion ? 2.8 : 2.2) : A.bastion ? 1.5 : 1.9));
   return { id, camp, d: opts.d, niveau, element: PAR_ID[id].element, nom: PAR_ID[id].nom, m, rig, anim, pv, max: pv, barre: b3, taille: taille * ech, haut, vol, alt: vol ? 2.4 + Math.random() * 0.8 : 0,
     recharge: 0.4 + Math.random() * 0.6, lent: 0, cible: null, chemin: [], vitesse: (vol ? 2.7 : 1.9) * (camp === "moi" ? 1 : 0.9), garde: opts.garde ? opts.garde.clone() : null, ph: Math.random() * 6 };
 }
 function placerDefenseurs() {
-  // Village d'un ami : ses propres dragons défendent, chacun sur l'île de son élément
-  if (A.compo) {
-    const parIle = { feu: 0, glace: 0, eau: 0 };
-    for (const [id, niv] of A.compo.d.slice(0, 9)) {
-      if (!PAR_ID[id]) continue;
-      const elx = PAR_ID[id].element, k = parIle[elx]++;
-      const a = k * 2.1 + 0.7, garde = A.iles[elx].c.clone().add(new T.Vector3(Math.cos(a) * 3.2, 0, Math.sin(a) * 3.2));
-      const u = creerUnite(id, Math.max(1, Math.min(20, niv)), "eux", { garde });
-      u.m.position.copy(garde); u.m.position.y = u.alt; u.anim.jouer(u.vol ? "vol" : "repos");
-      A.defenseurs.push(u);
-    }
-    return;
-  }
-  const nb = Math.min(3, 1 + Math.floor(A.n / 3));
-  for (const elx of ELS) {
-    const especes = DRAGONS.filter((x) => x.element === elx);
-    for (let k = 0; k < nb; k++) {
-      const sp = especes[(k * 3 + A.n) % especes.length];
-      const niv = Math.max(1, Math.round(A.moy - 1 + (Math.random() - 0.5) * 2));
-      const a = (k / nb) * Math.PI * 2 + 0.7, garde = A.iles[elx].c.clone().add(new T.Vector3(Math.cos(a) * 3.2, 0, Math.sin(a) * 3.2));
-      const u = creerUnite(sp.id, niv, "eux", { garde });
-      u.m.position.copy(garde); u.m.position.y = u.alt;
-      u.anim.jouer(u.vol ? "vol" : "repos");
-      A.defenseurs.push(u);
-    }
+  for (const g of A.gardes) {
+    const u = creerUnite(g.id, g.niv, "eux", { garde: g.garde });
+    u.m.position.copy(g.garde); u.m.position.y = solA(g.garde.x, g.garde.z) + u.alt;
+    u.m.rotation.y = Math.random() * 6; u.anim.jouer(u.vol ? "vol" : "repos");
+    A.defenseurs.push(u);
   }
 }
 
 // ---------- Déplacements : îles, ponts et rocher central ----------
-function zoneDe(p) {
-  if (Math.hypot(p.x, p.z) < RAYON_CENTRE + 0.6) return "centre";
-  let best = "feu", dm = 1e9;
-  for (const elx of ELS) { const d = Math.hypot(p.x - A.iles[elx].c.x, p.z - A.iles[elx].c.z); if (d < dm) { dm = d; best = elx; } }
-  return dm < R_ILE + 0.8 ? best : "pont:" + best;
-}
-// Chemin au sol d'un point à un autre en passant par les ponts (les dragons volants vont tout droit)
-function chemin(depuis, vers) {
-  const za = zoneDe(depuis).replace("pont:", ""), zb = zoneDe(vers).replace("pont:", "");
-  if (za === zb) return [{ p: vers.clone() }];
-  const l = [];
-  if (za !== "centre") l.push({ p: A.iles[za].bout.clone() }, { p: A.iles[za].porte.clone(), pont: [A.iles[za].bout, A.iles[za].porte] });
-  if (zb !== "centre") l.push({ p: A.iles[zb].porte.clone() }, { p: A.iles[zb].bout.clone(), pont: [A.iles[zb].porte, A.iles[zb].bout] });
-  l.push({ p: vers.clone() });
-  return l;
-}
+function zoneDe(p) { return A.terrain.zone(p); }
+const elementZone = (p) => A.terrain.elementDe(zoneDe(p));
 
 // ---------- Effets ----------
 function particules(pos, couleur, n, force = 1.5, vie = 0.7, taille = 0.07) {
@@ -223,40 +120,43 @@ function projectile(dep, cible, degats, couleur, opts = {}) {
   boule.position.copy(dep); A.scene.add(boule);
   A.tirs.push({ boule, dep: dep.clone(), cible, degats, couleur, t: 0, duree: opts.duree || 0.45, type: opts.type, source: opts.source, arc: opts.arc ?? 0.6 });
 }
-function pointVise(c) { return c.m ? c.m.position.clone().add(new T.Vector3(0, c.vol ? 0.3 : c.haut * 0.5, 0)) : c.w.clone().setY(c === A.couvoir ? 2 : 1.2); }
+function pointVise(c) { return c.m ? c.m.position.clone().add(new T.Vector3(0, c.vol ? 0.3 : c.haut * 0.5, 0)) : c.w.clone().add(new T.Vector3(0, c === A.couvoir ? 2 : 1.2, 0)); }
 
 // ---------- Lancer ----------
 export function lancerAttaque(ctx, dragons, opts = {}) {
   ctxJeu = ctx;
-  const n = opts.niveau || niveauVillage();
-  const moy = dragons.length ? dragons.reduce((s, d) => s + d.niveau, 0) / dragons.length : 1;
-  const adv = opts.compo ? { nom: opts.compo.n, t: opts.compo.t || 0 } : adversaire();
-  const nom = opts.nom || `Village de ${adv.nom}`;
-  // Revanche ou village d'ami : pas de « chercher un autre »
-  if (opts.compo || opts.revanche || opts.histoire) { demarrer(ctx, dragons, opts, opts.compo ? Math.max(1, opts.compo.c * 2) : n, moy, nom); return; }
-  // L'adversaire trouvé : on peut en chercher un autre
-  modale({
-    titre: "Adversaire trouvé !",
-    contenu: el("div", { class: "at-trouve" }, el("div", { class: "nom" }, nom),
-      el("div", { class: "infos" }, el("span", {}, `🏆 ${adv.t} trophées`), el("span", {}, `Village niveau ${n}`), el("span", {}, `${Math.min(3, 1 + Math.floor(n / 3)) * 3} dragons défenseurs`)),
-      el("p", { class: "doux", style: { margin: 0, fontSize: "12px" } }, "Pose tes dragons où tu veux. Sur une île que leur élément domine, ils frappent +40 %. Détruis le plus de choses possible, surtout le couvoir au centre !")),
-    boutons: [{ texte: "Chercher un autre", action: () => setTimeout(() => lancerAttaque(ctx, dragons, opts), 50) }, { texte: "Attaquer !", classe: "principal", action: () => demarrer(ctx, dragons, opts, n, moy, nom) }],
-  });
+  // Bastion du mode histoire : sa carte, son récit
+  if (opts.bastion) { attente("Les remparts apparaissent…", () => { A = construireBastion(opts.bastion.q, opts.bastion.s, opts.bastion.et); demarrer(ctx, dragons, opts, opts.nom); }); return; }
+  // Le village d'un ami (code) : le sien, exactement
+  if (opts.compo) { attente("Le portail s'ouvre chez ton ami…", () => { A = construireVillageReel(opts.compo); A.compo = opts.compo; demarrer(ctx, dragons, opts, opts.nom); }); return; }
+  // Un mage de ton niveau
+  const adv = opts.revanche ? { nom: String(opts.nom || "").replace(/^Village de /, ""), t: 0, graine: [...String(opts.nom || "x")].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7) >>> 0 } : adversaire();
+  attente(opts.revanche ? "Tu remontes sa trace…" : `Recherche d'un mage de niveau ${niveauMage()}…`, () => {
+    const v = villageDe(adv);
+    A = construireVillageReel(v); A.village = v;
+    demarrer(ctx, dragons, opts, opts.nom || `Village de ${adv.nom}`, v);
+  }, 1300);
 }
-function demarrer(ctx, dragons, opts, n, moy, nom) {
-  A = construireVillage(n, moy, opts.compo || null);
-  A.compo = opts.compo || null;
+// Un court écran d'attente pendant que le monde se construit
+function attente(texte, faire, duree = 250) {
+  const z = el("div", { class: "relais at-attente" }, el("div", {}, el("div", { class: "at-loupe" }, "🔮"), el("h2", {}, texte)));
+  document.body.append(z);
+  setTimeout(() => { try { faire(); } catch (err) { console.error(err); toast("Le portail s'est refermé. Réessaie.", "mal"); ctxJeu.cacherInterface(false); } setTimeout(() => z.remove(), 120); }, duree);
+}
+function demarrer(ctx, dragons, opts, nom, v) {
   A.opts = opts; A.nom = nom; A.update = majAttaque;
   // Toute la couvée en forme peut être posée (gratuit, mais les blessures restent)
   A.reserve = dragons.map((d) => ({ d, pose: false }));
   A.mana = Math.min(MANA_MAX, 4 + bonusMage().magie); A.sort = null;
   A.choisi = 0;
+  for (const b of A.bats) { b.barre = barre3D(b.mur ? 1.6 : 1.2); b.barre.position.y = b.hautBarre || 2.8; b.g.add(b.barre); b.barre.visible = !b.mur; }
+  A.couvoir.barre = barre3D(3); A.couvoir.barre.position.y = A.couvoir.hautBarre; A.couvoir.g.add(A.couvoir.barre);
   placerDefenseurs();
   ctx.cacherInterface(true);
   ctx.moteur.montrer(A);
   ctx.moteur.definirZone({ x: 0, y: 0.06, l: 1, h: 0.72 });
-  A.orbite.viser(new T.Vector3(0, 0, 2), etroit() ? 74 : 46, 0, 0.78);
-  A.orbite.dist = 80;
+  A.orbite.viser(A.vue.cible, A.vue.dist, 0, A.vue.phi);
+  A.orbite.dist = A.vue.dist * 1.25;
   Musique.jouer("attaque");
   Son.crier("feu", 0.9);
   const ui = document.getElementById("ecran");
@@ -264,10 +164,35 @@ function demarrer(ctx, dragons, opts, n, moy, nom) {
   A.bandeau = el("div", { class: "at-bandeau panneau" }); ui.append(A.bandeau);
   A.calque = el("div", { class: "at-iles" }); ui.append(A.calque);
   A.etiqs = {};
-  for (const elx of ELS) { const e = el("div", { class: "at-ile" }); A.calque.append(e); A.etiqs[elx] = e; }
+  if (A.terrain.iles) for (const elx of ELS) { const e = el("div", { class: "at-ile" }); A.calque.append(e); A.etiqs[elx] = e; }
   A.plateau = el("div", { class: "at-plateau panneau" }); ui.append(A.plateau);
   installerToucher();
   majPlateau(); majBandeau();
+  // On observe d'abord : le temps ne part qu'à l'assaut
+  if (v) presenter(ctx, dragons, opts, v, nom);
+  else if (opts.bastion) presenterBastion(opts);
+}
+function presenter(ctx, dragons, opts, v, nom) {
+  A.pause = true; A.plateau.hidden = true; A.bandeau.hidden = true;
+  const bt = butinDe(v), tours = v.b.filter((b) => BATIMENTS[b.type].tour);
+  const carte = el("section", { class: "at-fiche panneau" },
+    el("div", { class: "at-mage" }, el("span", { class: "sceau" }, v.mage), el("div", {}, el("b", {}, nom.replace(/^Village de /, "")), el("small", {}, `${rangMage(v.mage)} · 🏆 ${v.t} · île Mère niveau ${v.c + 1}`))),
+    el("div", { class: "at-infos" }, el("span", {}, `🏰 ${v.b.length} bâtiments`), el("span", {}, `🗼 ${tours.length} tours (niv. ${Math.max(0, ...tours.map((b) => b.niveau))} max)`), el("span", {}, `🐉 ${v.d.length} dragons (niv. ${Math.round(v.d.reduce((s, d) => s + d[1], 0) / Math.max(1, v.d.length))})`)),
+    el("div", { class: "at-infos" }, el("span", {}, "Butin possible :"), el("span", {}, `${bt.brindilles} brindilles`), el("span", {}, `${bt.pierres} pierres`), el("span", {}, `${bt.rations} rations`)),
+    el("div", { class: "at-boutons" },
+      el("button", { class: "btn", onclick: () => { ctx.cacherInterface(false); A = null; ctx.aller("combat"); } }, "Renoncer"),
+      opts.revanche ? null : el("button", { class: "btn", onclick: () => { Son.clic(); A = null; lancerAttaque(ctx, dragons, opts); } }, "Suivant"),
+      el("button", { class: "btn principal", onclick: () => { Son.ok(); carte.remove(); A.pause = false; A.plateau.hidden = false; A.bandeau.hidden = false; } }, "Attaquer !")));
+  document.getElementById("ecran").append(carte);
+}
+function presenterBastion(opts) {
+  A.pause = true; A.plateau.hidden = true; A.bandeau.hidden = true;
+  const et = opts.bastion.et;
+  const carte = el("section", { class: "at-fiche panneau" }, el("div", { class: "etiquette" }, `Bastion · ${A.pays.nom}`), el("b", { style: { fontFamily: "var(--titre)", fontSize: "20px" } }, et.nom), el("p", { style: { margin: 0, fontSize: "13px" } }, et.texte),
+    el("div", { class: "at-infos" }, el("span", {}, `🧱 ${A.limite > 11 ? "Deux enceintes" : "Remparts"}`), el("span", {}, `🗼 ${A.bats.filter((b) => BATIMENTS[b.type] && BATIMENTS[b.type].tour).length} tours`), el("span", {}, `🐉 ${A.gardes.length} gardes`)),
+    el("p", { class: "doux", style: { margin: 0, fontSize: "12px" } }, "Pose tes dragons devant les remparts. Au sol, il faut enfoncer la porte ou un mur ; les dragons ailés passent par-dessus. Fais tomber le donjon pour gagner."),
+    el("div", { class: "at-boutons" }, el("button", { class: "btn", onclick: () => { ctxJeu.cacherInterface(false); A = null; ctxJeu.aller("combat", { lieu: "legendes" }); } }, "Renoncer"), el("button", { class: "btn principal", onclick: () => { Son.ok(); carte.remove(); A.pause = false; A.plateau.hidden = false; A.bandeau.hidden = false; } }, "À l'assaut !")));
+  document.getElementById("ecran").append(carte);
 }
 
 // ---------- Les sorts du mage : la tablette dépense de la mana ----------
@@ -286,42 +211,42 @@ function lancerSort(s, pos) {
   const n = A.n, dans = (p, r) => Math.hypot(p.x - pos.x, p.z - pos.z) < r;
   // Un cercle magique au sol montre la zone
   const cercle = new T.Mesh(new T.RingGeometry(s.rayon - 0.15, s.rayon, 40), new T.MeshBasicMaterial({ color: { meteore: 0xff7a2a, soin: 0x6fd68a, gel: 0x9fe8ff, rage: 0xff3a3a, foudre: 0xf2e86a, bouclier: 0xf2b544 }[s.id], transparent: true, opacity: 0.8, side: T.DoubleSide, depthWrite: false }));
-  cercle.rotation.x = -Math.PI / 2; cercle.position.copy(pos).setY(0.1); A.scene.add(cercle);
+  cercle.rotation.x = -Math.PI / 2; cercle.position.copy(au(pos, 0.2)); A.scene.add(cercle);
   A.effets.push({ m: cercle, vie: 1.2, t: 0, fondu: true });
   if (s.id === "meteore") {
     Son.sifflement && Son.sifflement();
     const b = mesh(new T.IcosahedronGeometry(0.7, 1), mat(0xff5a0a, { e: 0xff3a00, ei: 1.6 }), false);
-    b.position.copy(pos).add(new T.Vector3(-6, 16, 4)); A.scene.add(b);
-    A.effets.push({ m: b, vie: 0.7, t: 0, de: b.position.clone(), vers: pos.clone(), fin: () => {
+    b.position.copy(au(pos)).add(new T.Vector3(-6, 16, 4)); A.scene.add(b);
+    A.effets.push({ m: b, vie: 0.7, t: 0, de: b.position.clone(), vers: au(pos), fin: () => {
       Son.impact("feu", true); Son.seisme && Son.seisme(); A.secousse = 1.4;
-      particules(pos.clone().setY(0.5), 0xff7a2a, 40, 3.4, 1, 0.12); particules(pos.clone().setY(0.5), 0x5a4a48, 24, 2.4, 1.2, 0.14);
+      particules(au(pos, 0.5), 0xff7a2a, 40, 3.4, 1, 0.12); particules(au(pos, 0.5), 0x5a4a48, 24, 2.4, 1.2, 0.14);
       const d = 150 + 25 * n;
       for (const c of [...A.bats, A.couvoir]) if (c.pv > 0 && dans(c.w, s.rayon + (c === A.couvoir ? 3 : 0.8))) touche(c, d, "feu");
       for (const u of A.defenseurs) if (u.pv > 0 && dans(u.m.position, s.rayon)) touche(u, d * 0.8, "feu");
     } });
   } else if (s.id === "soin") {
     Son.evolution && Son.evolution();
-    for (const u of A.unites) if (u.pv > 0 && dans(u.m.position, s.rayon)) { u.pv = Math.min(u.max, u.pv + u.max * 0.4); particules(u.m.position.clone().setY(1), 0x6fd68a, 12, 1, 1); }
+    for (const u of A.unites) if (u.pv > 0 && dans(u.m.position, s.rayon)) { u.pv = Math.min(u.max, u.pv + u.max * 0.4); particules(au(u.m.position, 1), 0x6fd68a, 12, 1, 1); }
   } else if (s.id === "gel") {
     Son.impact("glace", true);
-    for (const b of A.bats) if (dans(b.w, s.rayon)) { b.gel = 5; particules(b.w.clone().setY(2), 0x9fe8ff, 14, 1.2, 1); }
+    for (const b of A.bats) if (dans(b.w, s.rayon)) { b.gel = 5; particules(au(b.w, 2), 0x9fe8ff, 14, 1.2, 1); }
     if (dans(A.couvoir.w, s.rayon + 3)) A.couvoir.gel = 5;
   } else if (s.id === "rage") {
     Son.crier("feu", 0.8);
-    for (const u of A.unites) if (u.pv > 0 && dans(u.m.position, s.rayon)) { u.rage = 6; particules(u.m.position.clone().setY(1), 0xff3a3a, 14, 1.4, 0.8); }
+    for (const u of A.unites) if (u.pv > 0 && dans(u.m.position, s.rayon)) { u.rage = 6; particules(au(u.m.position, 1), 0xff3a3a, 14, 1.4, 0.8); }
   } else if (s.id === "foudre") {
     Son.impact("eau", true);
     const cibles = [...A.bats.filter((b) => b.pv > 0), ...A.defenseurs.filter((u) => u.pv > 0)].map((c) => ({ c, d: (c.m ? c.m.position : c.w).distanceTo(pos) })).filter((x) => x.d < s.rayon + 3).sort((a, b) => a.d - b.d).slice(0, 4);
-    let prec = pos.clone().setY(12);
+    let prec = au(pos, 12);
     for (const { c } of cibles) {
-      const p = c.m ? c.m.position.clone().setY(1) : c.w.clone().setY(1.5);
+      const p = c.m ? au(c.m.position, 1) : au(c.w, 1.5);
       const l = new T.Line(new T.BufferGeometry().setFromPoints([prec, p.clone().add(new T.Vector3(0.3, 0, 0.2)), p]), new T.LineBasicMaterial({ color: 0xfff6a0 }));
       A.scene.add(l); A.effets.push({ m: l, vie: 0.35, t: 0 });
       touche(c, 90 + 15 * n, "eau"); prec = p;
     }
   } else if (s.id === "bouclier") {
     Son.ok();
-    for (const u of A.unites) if (u.pv > 0 && dans(u.m.position, s.rayon)) { u.egide = 4; particules(u.m.position.clone().setY(1.2), 0xf2b544, 10, 1, 1); }
+    for (const u of A.unites) if (u.pv > 0 && dans(u.m.position, s.rayon)) { u.egide = 4; particules(au(u.m.position, 1.2), 0xf2b544, 10, 1, 1); }
   }
   majPlateau();
 }
@@ -331,7 +256,7 @@ function touche(c, d, element) {
   c.pv -= d;
   if (c.pv <= 0) {
     if (c.m) { c.anim.jouer("ko"); Son.crier(c.element, 0.6, c.id, "douleur"); toast(`${c.nom} est vaincu !`, "bon"); }
-    else { Son.impact("feu", true); A.secousse = Math.max(A.secousse, c === A.couvoir ? 1.6 : 0.6); particules(c.w.clone().setY(1), 0x8a7a68, 24, 2.4, 1, 0.12); c.barre.visible = false; if (c === A.couvoir) { Son.seisme(); toast("Le couvoir ennemi est tombé !", "bon"); } majBandeau(); }
+    else { Son.impact("feu", true); A.secousse = Math.max(A.secousse, c === A.couvoir ? 1.6 : 0.6); particules(au(c.w, 1), 0x8a7a68, 24, 2.4, 1, 0.12); c.barre.visible = false; if (c === A.couvoir) { Son.seisme(); toast(A.bastion ? "Le donjon est tombé !" : "Le couvoir ennemi est tombé !", "bon"); } majBandeau(); }
   }
   void element;
 }
@@ -388,7 +313,7 @@ function majPlateau() {
   p.append(sorts);
   if (A.sort) { const s = SORTS.find((x) => x.id === A.sort); p.append(el("div", { class: "aide", style: { color: "#d8c8ff" } }, `${s.i} ${s.nom} : touche l'endroit visé. ${s.texte}`)); }
   else p.append(el("div", { class: "aide" }, restants
-    ? sel && !sel.pose ? `Touche une île pour y poser ${PAR_ID[sel.d.id].nom}. Les îles en vert : son élément domine (+40 %).` : "Choisis un dragon, puis touche une île."
+    ? sel && !sel.pose ? `${A.terrain.iles ? `Touche une île pour y poser ${PAR_ID[sel.d.id].nom}. En vert : son élément domine (+40 %).` : `Touche le sol devant les remparts pour y poser ${PAR_ID[sel.d.id].nom}.`}` : "Choisis un dragon, puis touche le champ de bataille."
     : "Tous tes dragons sont posés. Touche un bâtiment pour qu'ils le visent."));
   const l = el("div", { class: "at-cartes" });
   A.reserve.forEach((r, i) => {
@@ -404,29 +329,31 @@ function majBandeau() {
   if (!A || !A.bandeau) return;
   const { pct, etoiles } = bilan();
   A.bandeau.innerHTML = "";
-  A.bandeau.append(el("b", {}, A.nom), el("span", { class: "pct" }, `${pct} %`), el("span", { class: "et" }, "★".repeat(etoiles) + "☆".repeat(3 - etoiles)), el("span", { class: "num doux" }, `${Math.max(0, Math.ceil(DUREE - A.t))} s`),
+  A.bandeau.append(el("b", {}, A.nom), el("span", { class: "pct" }, `${pct} %`), el("span", { class: "et" }, "★".repeat(etoiles) + "☆".repeat(3 - etoiles)), el("span", { class: "num doux" }, `${Math.max(0, Math.ceil(A.duree - A.t))} s`),
     el("button", { class: "btn petit", onclick: () => finAttaque(true) }, "Retraite"));
 }
 function bilan() {
-  const tout = [...A.bats, A.couvoir];
+  const tout = [...A.bats.filter((b) => !b.mur), A.couvoir];
   const total = tout.reduce((s, b) => s + b.max, 0), fait = tout.reduce((s, b) => s + (b.max - Math.max(0, b.pv)), 0);
   const pct = Math.round((fait / total) * 100);
-  const detruits = A.bats.filter((b) => b.pv <= 0).length + (A.couvoir.pv <= 0 ? 1 : 0);
+  const detruits = A.bats.filter((b) => !b.mur && b.pv <= 0).length + (A.couvoir.pv <= 0 ? 1 : 0);
   const etoiles = (pct >= 50 ? 1 : 0) + (A.couvoir.pv <= 0 ? 1 : 0) + (detruits === tout.length ? 1 : 0);
   return { pct, etoiles, detruits, total: tout.length };
 }
 function majEtiquettes() {
   const sel = A.reserve[A.choisi];
   const elx0 = sel && !sel.pose ? PAR_ID[sel.d.id].element : null;
-  for (const elx of ELS) {
+  if (A.terrain.iles) for (const elx of ELS) {
     const e = A.etiqs[elx];
-    const p = versEcran(A.iles[elx].c.clone().add(new T.Vector3(0, 0.3, 0)), A.camera);
+    const p = versEcran(A.terrain.iles[elx].c.clone().add(new T.Vector3(0, 0.3, 0)), A.camera);
     e.hidden = !elx0 || !p.devant;
     if (e.hidden) continue;
-    e.style.left = Math.round(p.x) + "px"; e.style.top = Math.round(p.y) + "px";
+    const demi = e.offsetWidth / 2 + 6;
+    e.style.left = Math.round(Math.max(demi, Math.min(window.innerWidth - demi, p.x))) + "px"; e.style.top = Math.round(p.y) + "px";
     const bon = domine(elx0, elx), mal = domine(elx, elx0);
     e.className = "at-ile" + (bon ? " bon" : mal ? " mal" : "");
-    e.textContent = `Île ${elx === "eau" ? "d'Eau" : elx === "feu" ? "de Feu" : "de Glace"}${bon ? " · +40 %" : mal ? " · défavorable" : ""}`;
+    const txt = `Île ${elx === "eau" ? "d'Eau" : elx === "feu" ? "de Feu" : "de Glace"}${bon ? " · +40 %" : mal ? " · défavorable" : ""}`;
+    if (e.dataset.k !== txt) { e.dataset.k = txt; e.innerHTML = ""; e.append(logo(elx, 15), " " + txt); }
   }
 }
 
@@ -438,26 +365,27 @@ function installerToucher() {
   let d0 = null;
   canvas.addEventListener("pointerdown", (e) => { d0 = { x: e.clientX, y: e.clientY }; });
   canvas.addEventListener("pointerup", (e) => {
-    if (!A || A.fini || !d0 || ctxJeu.moteur.decor !== A) return;
+    if (!A || A.fini || A.pause || !d0 || ctxJeu.moteur.decor !== A) return;
     if (Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 8) return;
     ray.setFromCamera(new T.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), A.camera);
     const hits = ray.intersectObjects(A.scene.children, true);
-    if (A.sort) { const h = hits.find((x) => x.point.y > -1.5); if (h) lancerSort(SORTS.find((s) => s.id === A.sort), h.point.clone().setY(0)); return; }
+    if (A.sort) { const h = hits.find((x) => x.point.y > -5 && !x.object.isPoints); if (h) lancerSort(SORTS.find((s) => s.id === A.sort), h.point.clone()); return; }
     // Un bâtiment touché : tous tes dragons le visent
     for (const h of hits) {
       let o = h.object; while (o && o.userData.cible === undefined) o = o.parent;
       if (!o) continue;
       const c = o.userData.cible === "couvoir" ? A.couvoir : A.bats[o.userData.cible];
-      if (c && c.pv > 0 && A.unites.length) { Son.clic(); for (const u of A.unites) { u.cible = c; u.chemin = []; } particules(c.w.clone().setY(2.6), 0xf2b544, 12, 2); return; }
+      if (c && c.pv > 0 && A.unites.length) { Son.clic(); for (const u of A.unites) { u.cible = c; u.chemin = []; } particules(au(c.w, 2.6), 0xf2b544, 12, 2); return; }
       break;
     }
     // Sinon : poser le dragon choisi sur l'île touchée
     const sel = A.reserve[A.choisi];
     if (!sel || sel.pose) return;
     for (const h of hits) {
-      const z = zoneDe(h.point);
-      if (!ELS.includes(z) || h.point.y < -1) continue;
-      poser(sel, h.point.clone().setY(0));
+      if (h.object.isPoints || h.point.y < -5 || h.object.material && h.object.material.visible === false) continue;
+      const non = A.terrain.peutPoser(h.point);
+      if (non) { toast(non, "mal"); return; }
+      poser(sel, h.point.clone());
       return;
     }
   });
@@ -465,13 +393,13 @@ function installerToucher() {
 function poser(sel, pos) {
   sel.pose = true;
   const u = creerUnite(sel.d.id, sel.d.niveau, "moi", { d: sel.d, ul: sel.d.ul, stade: stadeEffectif(sel.d) });
-  u.m.position.copy(pos).setY(9);
+  u.m.position.copy(au(pos, 9));
   u.arrivee = 0.7;
   u.anim.jouer(u.vol ? "vol" : "rugir");
   A.unites.push(u);
   // Un portail de lumière et un rugissement à l'arrivée
-  particules(pos.clone().setY(0.3), COUL[u.element], 26, 2.2, 0.9, 0.09);
-  particules(pos.clone().setY(0.3), 0xffffff, 10, 1.2, 0.6);
+  particules(au(pos, 0.3), COUL[u.element], 26, 2.2, 0.9, 0.09);
+  particules(au(pos, 0.3), 0xffffff, 10, 1.2, 0.6);
   Son.crier(u.element, Math.min(1, u.taille / 3), u.id);
   const suivant = A.reserve.findIndex((r) => !r.pose);
   A.choisi = suivant;
@@ -482,13 +410,16 @@ function poser(sel, pos) {
 function majAttaque(dt) {
   if (!A) return;
   A.orbite.update(dt);
-  A.fort.userData.anim && A.fort.userData.anim(A.t);
+  A.tv = (A.tv || 0) + dt;
+  A.fort.userData.anim && A.fort.userData.anim(A.tv);
+  for (const f of A.animes) f(A.tv);
+  if (A.pause) { for (const u of A.defenseurs) u.anim.update(dt); for (const b of A.bats) { if (b.g.userData.anim) b.g.userData.anim(A.tv); if (b.barre && b.barre.visible) regler(b.barre, 1, A.camera, true); } regler(A.couvoir.barre, 1, A.camera, true); majEtiquettes(); A.orbite.thetaV += dt * 0.04; return; }
   // Secousse de caméra après une destruction
   if (A.secousse > 0) { A.secousse = Math.max(0, A.secousse - dt * 2.5); A.camera.position.x += (Math.random() - 0.5) * A.secousse * 0.6; A.camera.position.y += (Math.random() - 0.5) * A.secousse * 0.6; }
   for (let i = A.parts.length - 1; i >= 0; i--) { const p = A.parts[i]; p.t += dt; p.v.y -= 4 * dt; p.m.position.addScaledVector(p.v, dt); p.m.material.opacity = 1 - p.t / p.vie; if (p.t > p.vie) { A.scene.remove(p.m); A.parts.splice(i, 1); } }
   // Les bâtiments encore debout travaillent (scie, grue, wagonnet…)
   for (const b of A.bats) if (b.pv > 0 && b.g.userData.anim) b.g.userData.anim(A.t);
-  for (const b of A.bats) if (b.pv <= 0 && b.chute < 1) { b.chute = Math.min(1, b.chute + dt * 1.6); b.g.scale.y = Math.max(0.25, 1 - b.chute * 0.75); b.g.rotation.z = Math.sin(b.chute * 9) * 0.06 * (1 - b.chute); }
+  for (const b of A.bats) if (b.pv <= 0 && b.chute < 1) { b.chute = Math.min(1, b.chute + dt * 1.6); b.g.scale.y = Math.max(b.mur ? 0.12 : 0.25, 1 - b.chute * 0.88); b.g.rotation.z = Math.sin(b.chute * 9) * 0.06 * (1 - b.chute); }
   if (A.couvoir.pv <= 0 && A.fort.scale.y > 0.35) A.fort.scale.y = Math.max(0.35, A.fort.scale.y - dt * 0.8);
   majEtiquettes();
   if (A.fini) { for (const u of [...A.unites, ...A.defenseurs]) u.anim.update(dt); return; }
@@ -498,7 +429,7 @@ function majAttaque(dt) {
   majEffets(dt);
   const cam = A.camera;
   regler(A.couvoir.barre, A.couvoir.pv / A.couvoir.max, cam, true);
-  for (const b of A.bats) regler(b.barre, b.pv / b.max, cam, true);
+  for (const b of A.bats) { if (b.mur && b.pv < b.max) b.barre.visible = b.pv > 0; if (b.barre.visible) regler(b.barre, b.pv / b.max, cam, true); }
   const batsDebout = [...A.bats, A.couvoir].filter((b) => b.pv > 0);
   const miens = A.unites.filter((u) => u.pv > 0), eux = A.defenseurs.filter((u) => u.pv > 0);
   for (const u of A.unites) majUnite(u, dt, batsDebout, eux, cam);
@@ -508,7 +439,7 @@ function majAttaque(dt) {
   // Fin : tout est détruit, plus de dragons (après la pose), ou le temps est écoulé
   const { detruits, total } = bilan();
   const plusPersonne = A.reserve.every((r) => r.pose) && !miens.length;
-  if (detruits === total || plusPersonne || A.t > DUREE) finAttaque(false);
+  if (detruits === total || plusPersonne || A.t > A.duree || (A.bastion && A.couvoir.pv <= 0)) finAttaque(false);
 }
 function degatsDe(u, cible) {
   let k = (9 + u.niveau * 2.8) * (u.rage > 0 ? 1.5 : 1);
@@ -516,9 +447,9 @@ function degatsDe(u, cible) {
   const elC = cible.element;
   if (elC && domine(u.element, elC)) k *= 1.5; else if (elC && domine(elC, u.element)) k *= 0.7;
   // Avantage de terrain : sur une île que son élément domine
-  const z = zoneDe(u.m.position);
-  if (u.camp === "moi" && ELS.includes(z) && domine(u.element, z)) k *= 1.4;
-  if (u.camp === "eux" && cible.m && ELS.includes(zoneDe(cible.m.position)) && domine(cible.element, zoneDe(cible.m.position))) k *= 0.75;
+  const z = elementZone(u.m.position);
+  if (u.camp === "moi" && z && domine(u.element, z)) k *= 1.4;
+  if (u.camp === "eux" && cible.m) { const zc = elementZone(cible.m.position); if (zc && domine(cible.element, zc)) k *= 0.75; }
   return k;
 }
 function majUnite(u, dt, bats, ennemis, cam) {
@@ -526,21 +457,22 @@ function majUnite(u, dt, bats, ennemis, cam) {
   regler(u.barre, u.pv / u.max, cam, u.camp === "eux");
   if (u.pv <= 0) {
     // K.O. : il tombe du ciel s'il volait
-    if (u.m.position.y > 0) u.m.position.y = Math.max(0, u.m.position.y - dt * 6);
+    const bas = sousPied(u); if (u.m.position.y > bas) u.m.position.y = Math.max(bas, u.m.position.y - dt * 6);
     return;
   }
   const p = u.m.position;
   // Arrivée en piqué depuis le ciel
   if (u.arrivee > 0) {
     u.arrivee -= dt;
-    p.y += ((u.alt) - p.y) * Math.min(1, dt * 6);
-    if (u.arrivee <= 0) { p.y = u.alt; particules(p.clone().setY(0.1), 0xb8a890, 10, 1.4); if (!u.vol) Son.atterrir(Math.min(1, u.taille / 3)); u.anim.jouer(u.vol ? "vol" : "marche"); }
+    const sol0 = solA(p.x, p.z);
+    p.y += (sol0 + u.alt - p.y) * Math.min(1, dt * 6);
+    if (u.arrivee <= 0) { p.y = sol0 + u.alt; particules(au(p, 0.1), 0xb8a890, 10, 1.4); if (!u.vol) Son.atterrir(Math.min(1, u.taille / 3)); u.anim.jouer(u.vol ? "vol" : "marche"); }
     return;
   }
   u.lent = Math.max(0, u.lent - dt);
   u.rage = Math.max(0, (u.rage || 0) - dt); u.egide = Math.max(0, (u.egide || 0) - dt);
-  if (u.rage > 0 && Math.random() < dt * 6) particules(u.m.position.clone().setY(u.haut * 0.6), 0xff3a3a, 1, 0.5, 0.5);
-  if (u.egide > 0 && Math.random() < dt * 6) particules(u.m.position.clone().setY(u.haut * 0.6), 0xf2b544, 1, 0.5, 0.5);
+  if (u.rage > 0 && Math.random() < dt * 6) particules(au(u.m.position, u.haut * 0.6), 0xff3a3a, 1, 0.5, 0.5);
+  if (u.egide > 0 && Math.random() < dt * 6) particules(au(u.m.position, u.haut * 0.6), 0xf2b544, 1, 0.5, 0.5);
   // Cible : un dragon ennemi proche d'abord, sinon un bâtiment (les défenseurs gardent leur île)
   const portVue = u.camp === "eux" ? 6.5 : 4.2;
   let ennemi = null, dm = portVue;
@@ -548,22 +480,24 @@ function majUnite(u, dt, bats, ennemis, cam) {
   if (ennemi) { if (u.cible !== ennemi) { u.cible = ennemi; u.chemin = []; } }
   else if (u.camp === "moi" && (!u.cible || u.cible.pv <= 0 || u.cible.m)) {
     let best = null, db = 1e9;
-    for (const c of bats) { const d = c.w.distanceTo(p) + (c === A.couvoir ? 3 : 0) + (zoneDe(c.w) === zoneDe(p) ? 0 : 6); if (d < db) { db = d; best = c; } }
+    for (const c of bats) { if (c.mur) continue; const d = c.w.distanceTo(p) + (c === A.couvoir ? (A.bastion ? -5 : 3) : 0) + (zoneDe(c.w) === zoneDe(p) ? 0 : 6); if (d < db) { db = d; best = c; } }
     u.cible = best; u.chemin = [];
   } else if (u.camp === "eux" && (!u.cible || u.cible.pv <= 0 || u.cible.m && u.cible.m.position.distanceTo(u.garde) > 9)) u.cible = null;
+  // Un mur le sépare de sa cible : il s'attaque à la porte (ou au mur le plus proche)
+  if (u.cible && !u.vol && !u.cible.m && !u.cible.mur && !A.terrain.atteignable(u, u.cible)) { const ob = A.terrain.obstacle(u, u.cible); if (ob) { u.apres = u.cible; u.cible = ob; u.chemin = []; } }
   // Défenseur sans cible : il rentre à son poste
   if (!u.cible) {
-    if (u.garde) { const d = Math.hypot(u.garde.x - p.x, u.garde.z - p.z); if (d > 0.5) avancer(u, u.garde, dt, d); else { u.anim.jouer(u.vol ? "vol" : "repos"); p.y += (u.alt + Math.sin(A.t * 2 + u.ph) * 0.2 - p.y) * Math.min(1, dt * 3); } }
+    if (u.garde) { const d = Math.hypot(u.garde.x - p.x, u.garde.z - p.z); if (d > 0.5) avancer(u, u.garde, dt, d); else { u.anim.jouer(u.vol ? "vol" : "repos"); p.y += (solA(p.x, p.z) + u.alt + Math.sin(A.t * 2 + u.ph) * 0.2 - p.y) * Math.min(1, dt * 3); } }
     return;
   }
   const q = pointVise(u.cible);
   const dist = Math.hypot(q.x - p.x, q.z - p.z);
-  const portee = (u.cible === A.couvoir ? 4.6 : u.cible.m ? 2.4 : 1.5) + u.taille * 0.3 + (u.vol ? 1.6 : 0);
+  const portee = (u.cible === A.couvoir ? A.couvoir.rayon : u.cible.m ? 2.4 : u.cible.mur ? 1.9 : 1.5) + u.taille * 0.3 + (u.vol ? 1.6 : 0);
   if (dist > portee) {
     // En vol : tout droit. Au sol : par les ponts.
     if (u.vol || u.cible.m) avancer(u, u.cible.m ? u.cible.m.position : u.cible.w, dt, dist);
     else {
-      if (!u.chemin.length) u.chemin = chemin(p, u.cible.w);
+      if (!u.chemin.length) u.chemin = A.terrain.chemin(p, u.cible.w, u.cible);
       const etape = u.chemin[0];
       const de = Math.hypot(etape.p.x - p.x, etape.p.z - p.z);
       if (de < 0.35 && u.chemin.length > 1) u.chemin.shift();
@@ -573,8 +507,8 @@ function majUnite(u, dt, bats, ennemis, cam) {
   }
   u.m.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
   u.recharge -= dt;
-  if (u.pique > 0) { u.pique -= dt; p.y += ((u.pique > 0.55 ? u.alt + 1.5 : 0.6) - p.y) * Math.min(1, dt * 6); }
-  else if (u.vol) p.y += (u.alt + Math.sin(A.t * 2.5 + u.ph) * 0.25 - p.y) * Math.min(1, dt * 3);
+  if (u.pique > 0) { u.pique -= dt; p.y += (solA(p.x, p.z) + (u.pique > 0.55 ? u.alt + 1.5 : 0.6) - p.y) * Math.min(1, dt * 6); }
+  else if (u.vol) p.y += (solA(p.x, p.z) + u.alt + Math.sin(A.t * 2.5 + u.ph) * 0.25 - p.y) * Math.min(1, dt * 3);
   if (u.recharge > 0) return;
   u.recharge = u.camp === "moi" ? (u.rage > 0 ? 0.7 : 1.15) : 1.35;
   u.anim.jouer("attaque");
@@ -588,23 +522,24 @@ function avancer(u, vers, dt, d, pont) {
   const pas = Math.min(dd, u.vitesse * (u.lent > 0 ? 0.5 : 1) * dt);
   p.x += (dx / dd) * pas; p.z += (dz / dd) * pas;
   u.m.rotation.y = Math.atan2(dx, dz);
-  if (u.vol) p.y += (u.alt + Math.sin(A.t * 2 + u.ph) * 0.3 - p.y) * Math.min(1, dt * 3);
-  else if (pont) { const [a, b] = pont; const L = Math.hypot(b.x - a.x, b.z - a.z) || 1; const k = Math.min(1, Math.max(0, Math.hypot(p.x - a.x, p.z - a.z) / L)); p.y = -Math.sin(k * Math.PI) * 0.85; }
-  else p.y += (0 - p.y) * Math.min(1, dt * 8);
+  // Les ailés survolent le plus haut des reliefs proches
+  if (u.vol) p.y += (solA(p.x, p.z) + u.alt + Math.sin(A.t * 2 + u.ph) * 0.3 - p.y) * Math.min(1, dt * 3);
+  else if (pont) { const [a, b] = pont; const L = Math.hypot(b.x - a.x, b.z - a.z) || 1; const k = Math.min(1, Math.max(0, Math.hypot(p.x - a.x, p.z - a.z) / L)); u.pontY = a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * 0.85; p.y = u.pontY; }
+  else { u.pontY = undefined; p.y += (solA(p.x, p.z) - p.y) * Math.min(1, dt * 8); }
   u.anim.jouer(u.vol ? "vol" : "marche");
 }
 function majDefenses(dt, miens) {
   const viser = (w, portee) => { let m = null, dm = portee; for (const u of miens) { if (u.arrivee > 0) continue; const d = u.m.position.distanceTo(w); if (d < dm) { dm = d; m = u; } } return m; };
   for (const b of A.bats) {
-    const tr = BATIMENTS[b.type].tour;
+    const tr = BATIMENTS[b.type] && BATIMENTS[b.type].tour;
     if (!tr || b.pv <= 0) continue;
-    if (b.gel > 0) { b.gel -= dt; if (Math.random() < dt * 4) particules(b.w.clone().setY(2.6), 0x9fe8ff, 1, 0.4, 0.6); continue; }
+    if (b.gel > 0) { b.gel -= dt; if (Math.random() < dt * 4) particules(au(b.w, 2.6), 0x9fe8ff, 1, 0.4, 0.6); continue; }
     b.recharge -= dt;
     if (b.recharge > 0) continue;
     const u = viser(b.w, tr.portee * (1 + 0.08 * (b.nv - 1)) + 1.2);
     if (!u) continue;
     b.recharge = tr.cadence;
-    projectile(b.w.clone().setY(2.4), u, tr.degats * (1 + 0.35 * (b.nv - 1)) * 1.3, tr.couleur, { type: b.type, duree: 0.55, arc: 0.9, gros: true });
+    projectile(b.w.clone().add(new T.Vector3(0, (b.g.userData.hauteurTir || 2.4) * b.g.scale.x, 0)), u, tr.degats * (1 + 0.35 * (b.nv - 1)) * (A.bastion ? (A.limite > 10 ? 0.7 : 0.85) : 1.3), tr.couleur, { type: b.type, duree: 0.55, arc: 0.9, gros: true });
   }
   if (A.couvoir.gel > 0) A.couvoir.gel -= dt;
   for (const t of A.couvoir.tourelles) {
@@ -615,7 +550,7 @@ function majDefenses(dt, miens) {
     const u = viser(w, 9);
     if (!u) continue;
     t.recharge = 1.3;
-    projectile(w, u, 12 + 6 * A.n, 0xffd27a, { type: "couvoir", duree: 0.5 });
+    projectile(w, u, A.bastion ? 8 + 3 * A.n : 12 + 6 * A.n, 0xffd27a, { type: "couvoir", duree: 0.5 });
   }
 }
 function majTirs(dt) {
@@ -646,17 +581,17 @@ function majTirs(dt) {
       // Un dragon touché
       if (s.type === "tourGivre") c.lent = 2;
       if (s.type === "tourEau" && !c.vol) { const p = c.m.position; const dx = p.x - s.dep.x, dz = p.z - s.dep.z, d = Math.hypot(dx, dz) || 1; p.x += (dx / d) * 0.9; p.z += (dz / d) * 0.9; }
-      if (c.pv <= 0) { c.anim.jouer("ko"); Son.crier(c.element, 0.6, c.id, "douleur"); particules(c.m.position.clone().setY(0.5), 0xffffff, 12, 1.6); if (c.camp === "eux") toast(`${c.nom} est vaincu !`, "bon"); }
+      if (c.pv <= 0) { c.anim.jouer("ko"); Son.crier(c.element, 0.6, c.id, "douleur"); particules(au(c.m.position, 0.5), 0xffffff, 12, 1.6); if (c.camp === "eux") toast(`${c.nom} est vaincu !`, "bon"); }
       else if (Math.random() < 0.3) c.anim.jouer("coup");
     } else {
       if (Math.random() < 0.4) Son.impact(s.source ? s.source.element : "feu", false);
       if (c.pv <= 0) {
         // Un bâtiment s'effondre
         Son.impact("feu", true); A.secousse = c === A.couvoir ? 1.6 : 0.6;
-        particules(c.w.clone().setY(1), 0x8a7a68, c === A.couvoir ? 60 : 24, c === A.couvoir ? 3.4 : 2.4, 1, 0.12);
-        particules(c.w.clone().setY(1.5), 0xffa040, c === A.couvoir ? 30 : 10, 2.6, 0.8);
+        particules(au(c.w, 1), 0x8a7a68, c === A.couvoir ? 60 : 24, c === A.couvoir ? 3.4 : 2.4, 1, 0.12);
+        particules(au(c.w, 1.5), 0xffa040, c === A.couvoir ? 30 : 10, 2.6, 0.8);
         c.barre.visible = false;
-        if (c === A.couvoir) { Son.seisme(); toast("Le couvoir ennemi est tombé !", "bon"); }
+        if (c === A.couvoir) { Son.seisme(); toast(A.bastion ? "Le donjon est tombé !" : "Le couvoir ennemi est tombé !", "bon"); }
         majBandeau();
       }
     }
@@ -668,8 +603,8 @@ function finAttaque(retraite = false) {
   if (!A || A.fini) return;
   A.fini = true;
   const { pct, etoiles, detruits, total } = bilan();
-  const victoire = etoiles > 0;
-  const n = A.n, gains = [];
+  const victoire = A.bastion ? A.couvoir.pv <= 0 : etoiles > 0;
+  const n = Math.max(1, Math.round(A.n)), gains = [];
   let oeuf = false;
   changer((e) => {
     const a = e.attaques || (e.attaques = { victoires: 0, total: 0 });
@@ -677,7 +612,8 @@ function finAttaque(retraite = false) {
     const r = e.ressources;
     // Le butin : selon la part du village détruite et les étoiles
     const k = pct / 100 * (1 + etoiles * 0.5);
-    const ra = Math.round(14 * n * k), br = Math.round(20 * n * k), pi = Math.round(20 * n * k);
+    const bt = A.village ? butinDe(A.village) : { rations: 4 * n, brindilles: 14 * n, pierres: 14 * n };
+    const ra = Math.round(bt.rations * Math.min(1, k / 1.5)), br = Math.round(bt.brindilles * Math.min(1, k / 1.5)), pi = Math.round(bt.pierres * Math.min(1, k / 1.5));
     if (ra + br + pi > 0) { r.rations += ra; r.brindilles += br; r.pierres += pi; gains.push(`+${ra} rations`, `+${br} brindilles`, `+${pi} pierres`); }
     if (victoire) {
       a.victoires++;
@@ -690,7 +626,7 @@ function finAttaque(retraite = false) {
     if (etoiles === 3) a.rases = (a.rases || 0) + 1;
     noter(`Attaque de ${A.nom} : ${pct} % détruit, ${etoiles}★.`);
   });
-  historiser("attaque", `${A.nom} · ${pct} % ${"★".repeat(etoiles)}`, victoire ? "victoire" : "defaite", { revanche: A.compo ? null : { nom: A.nom, niveau: A.n } });
+  historiser("attaque", `${A.nom} · ${pct} % ${"★".repeat(etoiles)}`, victoire ? "victoire" : "defaite", { revanche: A.compo || A.bastion ? null : { nom: A.nom, niveau: A.n } });
   if (victoire) Son.victoire(); else Son.defaite();
   import("./tuto.js").then((m) => m.signaler("attaque_village", { victoire }));
   for (const u of A.unites) if (u.pv > 0) u.anim.jouer(victoire ? "joie" : "repos");
@@ -698,10 +634,10 @@ function finAttaque(retraite = false) {
   if (A.plateau) A.plateau.remove();
   setTimeout(() => {
     modale({
-      titre: victoire ? (etoiles === 3 ? "Village rasé !" : "Village pillé !") : retraite ? "Retraite" : "L'attaque a échoué",
+      titre: A.bastion ? (victoire ? "Bastion conquis !" : retraite ? "Retraite" : "Le bastion tient encore") : victoire ? (etoiles === 3 ? "Village rasé !" : "Village pillé !") : retraite ? "Retraite" : "L'attaque a échoué",
       contenu: el("div", { style: { display: "grid", gap: "10px" } },
         el("div", { class: "at-etoiles" }, "★".repeat(etoiles) + "☆".repeat(3 - etoiles)),
-        el("p", { style: { margin: 0, textAlign: "center" } }, `${pct} % du village détruit · ${detruits}/${total} bâtiments${A.couvoir.pv <= 0 ? " · le couvoir est tombé" : ""}`),
+        el("p", { style: { margin: 0, textAlign: "center" } }, `${pct} % détruit · ${detruits}/${total} bâtiments${A.couvoir.pv <= 0 ? ` · ${A.couvoir.nom} est tombé` : ""}`),
         gains.length ? el("p", { class: "doux", style: { margin: 0, textAlign: "center" } }, gains.join(" · ")) : null),
       boutons: [{ texte: "Retour", classe: "principal", action: () => { ctxJeu.cacherInterface(false); A = null; if (apres) apres(victoire); else ctxJeu.aller("combat"); } }],
       fermable: false,
@@ -714,7 +650,8 @@ export const _attaque = () => A;
 export function codeVillage() {
   const e = E(), v = e.village || { batiments: [] };
   const o = { n: (e.joueur && e.joueur.nom) || e.reglages.nomMage || "Ami", c: e.oeufs.couvoir.niveau, t: trophees(),
-    b: v.batiments.map((b) => [b.type, b.niveau, b.ile]), d: [...e.dragons].sort((a, b) => b.niveau - a.niveau).slice(0, 9).map((d) => [d.id, d.niveau]) };
+    m: niveauMage(), s: Object.fromEntries(ELS.map((x) => [x, e.sources[x].niveau])),
+    b: v.batiments.map((b) => [b.type, b.niveau, b.ile, b.place, ...(b.pos ? [Math.round(b.pos.x * 10) / 10, Math.round(b.pos.z * 10) / 10] : [])]), d: [...e.dragons].sort((a, b) => b.niveau - a.niveau).slice(0, 12).map((d) => [d.id, d.niveau, d.nid || 0]) };
   return "VG-" + btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 export function lireCodeVillage(code) {
@@ -723,8 +660,9 @@ export function lireCodeVillage(code) {
     const o = JSON.parse(decodeURIComponent(escape(atob(s))));
     if (!o || !Array.isArray(o.b) || !Array.isArray(o.d)) return null;
     o.n = String(o.n || "Ami").replace(/[<>]/g, "").slice(0, 24); o.c = Math.max(0, Math.min(4, o.c | 0));
-    o.b = o.b.filter((x) => Array.isArray(x) && BATIMENTS[x[0]] && ELS.includes(x[2])).slice(0, 36);
-    o.d = o.d.filter((x) => Array.isArray(x) && PAR_ID[x[0]]).slice(0, 9);
+    o.b = o.b.filter((x) => Array.isArray(x) && BATIMENTS[x[0]] && ELS.includes(x[2])).slice(0, 40).map((x) => ({ type: x[0], niveau: Math.max(1, Math.min(5, x[1] | 0)), ile: x[2], place: typeof x[3] === "string" ? x[3].slice(0, 12) : null, pos: Number.isFinite(x[4]) && Number.isFinite(x[5]) && Math.hypot(x[4], x[5]) < 14 ? { x: x[4], z: x[5] } : null }));
+    o.d = o.d.filter((x) => Array.isArray(x) && PAR_ID[x[0]]).slice(0, 12).map((x) => [x[0], Math.max(1, Math.min(20, x[1] | 0)), Math.max(0, Math.min(3, x[2] | 0))]);
+    o.mage = Math.max(1, Math.min(21, o.m | 0 || 1)); const s0 = o.s && typeof o.s === "object" ? o.s : {}; o.s = Object.fromEntries(ELS.map((x) => [x, Math.max(0, Math.min(3, s0[x] | 0))]));
     return o;
   } catch (err) { return null; }
 }

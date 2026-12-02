@@ -12,7 +12,8 @@ import { signaler, etape as etapeTuto, afficher as afficherTuto, cacherBulle } f
 import { Son, Musique } from "./son.js";
 import { adversaire, resultat as resultatLigue, blocLigue, bonusNiveau, nomRang, difficulte } from "./ligues.js";
 import { ouvrirArchipel, cibleArchipel, ILES_COMBAT } from "./archipel.js";
-import { lancerAttaque, niveauVillage, codeVillage, lireCodeVillage, boucliers } from "./attaque.js";
+import { niveauMage } from "./mage.js";
+import { lancerAttaque, codeVillage, lireCodeVillage, boucliers } from "./attaque.js";
 import { boss, blocBoss, infliger, nomBoss, PALIERS } from "./boss.js";
 import { construireRoi, AnimRoi, posturesRoi, motifDuCombat, elementSuivant, NOM_ROI } from "./roi.js";
 import { contenuHall, historiser, verifierSaison } from "./hall.js";
@@ -641,7 +642,7 @@ function contenuLieu(id, refaire, partir) {
   } else if (id === "tour") b.append(bouton("Entrer dans la tour", "21 étages · roguelite", () => partir("tour", "tour")));
   else if (id === "sauvage") b.append(bouton("Chasser les dragons sauvages", "Coûte 2 d'énergie", () => partir("sauvage", "sauvage")));
   else if (id === "villages") {
-    b.append(bouton("Attaquer un village", `Village niveau ${niveauVillage()} · toute ta couvée, gratuit (les blessures restent)`, () => partir("villages", "village")));
+    b.append(bouton("Attaquer un village", `Un mage de niveau ${niveauMage()} environ · toute ta couvée, gratuit (les blessures restent)`, () => partir("villages", "village")));
     b.append(bouton("Attaquer le village d'un ami", "Colle le code de son village", () => attaquerAmi(), false));
     b.append(bouton("Partager mon village", "Un code que ton ami pourra attaquer", () => partagerVillage(), false));
     const bc = boucliers();
@@ -685,7 +686,7 @@ function statutLieu(id) {
   if (id === "arene") return classeOuvert() ? [`🏆 ${(e.ligue && e.ligue.trophees) || 0} trophées`] : ["7 dragons dont un niv. 5", true];
   if (id === "tour") { const tn = e.tourNid || {}; return [tn.run ? `Étage ${tn.run.etage}/21 en cours` : `Record : étage ${tn.record || 0}/21`]; }
   if (id === "sauvage") return ["Dragons faciles"];
-  if (id === "villages") return [boucliers() ? `🛡️ Village niv. ${niveauVillage()}` : `Village niveau ${niveauVillage()}`];
+  if (id === "villages") return [boucliers() ? `🛡️ Mages niv. ${niveauMage()}` : `Mages niveau ${niveauMage()}`];
   if (id === "amis") return ["Même téléphone · en ligne"];
   if (id === "port") { const ex = e.expedition; if (!ex) return ["Prêt à partir"]; const r = ex.fin - maintenant(); return r > 0 ? [`En route · ${fmtDuree(r)}`] : ["De retour !", false, true]; }
   if (id === "hall") return [nomRang((e.ligue && e.ligue.trophees) || 0)];
@@ -766,7 +767,7 @@ function rendrePrep() {
   let modes = [
     ["bot", "Duel de mage (classé)", et === "mage" ? "Un mage rival a ouvert un portail et te défie. Gratuit pendant l'apprentissage." : `Un mage de ta ligue, de ton niveau, te défie. Coûte ${COUT.combat} d'énergie.`],
     ["ligne", "Défi en ligne (code ami)", "Chacun sur son téléphone : crée une partie et envoie le code à ton ami, ou entre le sien. Combat amical : gratuit, sans expérience, et tes dragons ne perdent pas de PV."],
-    ["village", "Attaquer un village", `Tes dragons partent à l'assaut d'un village ennemi : ses tours tirent, toi tu choisis les cibles. Détruis son couvoir pour gagner du butin (et parfois un œuf). Village niveau ${niveauVillage()}. Coûte 3 d'énergie.`],
+    ["village", "Attaquer un village", `Tes dragons partent à l'assaut d'un village ennemi : ses tours tirent, toi tu choisis les cibles. Détruis son couvoir pour gagner du butin (et parfois un œuf). Adversaires de ton niveau de mage (${niveauMage()}).`],
     ["tour", "La tour du nid", `Mode roguelite : tu entres sans dragon, tu choisis 3 œufs, et tu grimpes ${ETAGES} étages contre des mages gardiens de plus en plus forte. Au sommet : un œuf et un œuf mystère UL. Coûte ${COUT_TOUR} d'énergie par ascension.`],
     ["sauvage", "Dragons sauvages", "Des dragons sauvages plus faibles que les tiens (2 niveaux de moins) : de l'expérience et des rations sans trop de risques. Coûte 2 d'énergie."],
     ["histoire", "Étape de l'histoire", prep.histoire && etapeHistoire(prep.histoire.q, prep.histoire.s) ? `${QUETES[prep.histoire.q].titre} · ${etapeHistoire(prep.histoire.q, prep.histoire.s).nom}. Choisis ton équipe : ${etapeHistoire(prep.histoire.q, prep.histoire.s).texte} Coûte 2 d'énergie.` : "Une étape du mode histoire."],
@@ -1160,7 +1161,7 @@ function lancer() {
     if (!eq.length) { toast("Aucun dragon en forme : soigne-les avec des rations.", "mal"); return; }
     if (prep.histoire) {
       const { q, s } = prep.histoire, et2 = etapeHistoire(q, s);
-      lancerAttaque(ctxJeu, eq, { niveau: et2.niveau, nom: et2.nom, histoire: true, apres: (v) => { ctxJeu.aller("combat", { lieu: "legendes" }); setTimeout(() => finBaseHistoire(q, s, v), 350); } });
+      lancerAttaque(ctxJeu, eq, { nom: et2.nom, histoire: true, bastion: { q, s, et: et2 }, apres: (v) => { ctxJeu.aller("combat", { lieu: "legendes" }); setTimeout(() => finBaseHistoire(q, s, v), 350); } });
       return;
     }
     lancerAttaque(ctxJeu, eq, { oeufGaranti: et === "attaque", apres: (v) => { ctxJeu.aller("combat"); signaler("attaque_finie", { victoire: v }); } });
