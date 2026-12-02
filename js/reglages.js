@@ -39,7 +39,7 @@ function rendre() {
   p.append(el("div", {}, el("div", { class: "etiquette" }, "Préférences"), el("h2", {}, "Réglages")));
   p.append(el("div", { class: "opt" }, el("h3", {}, "Faire éclore les œufs"),
     el("p", {}, `Un nouvel œuf arrive avec le temps (1 h, puis 2 h, 4 h… jusqu'à 24 h), puis il éclôt dans le couvoir : ${COUVOIR[0].heures} h, ou ${COUVOIR[1].heures} h pour deux œufs à la fois dans le grand couvoir. Les braises d'éclosion de la boutique font tout avancer plus vite.`)));
-  // Volumes séparés : musique, bruitages, voix de Lia
+  // Volumes séparés : musique, bruitages, voix de Yboo
   const curseur = (cle, nom, appliquer) => {
     const val = Math.round((r[cle] ?? (cle === "volMusique" ? 0.6 : 1)) * 100);
     const aff = el("b", { class: "num" }, val ? `${val} %` : "🔇");
@@ -50,7 +50,7 @@ function rendre() {
   p.append(el("div", { class: "opt" }, el("h3", {}, "Volumes"),
     curseur("volMusique", "Musique", (v) => { initAudio(); reglerVolumes(r.volEffets ?? 1, v); }),
     curseur("volEffets", "Bruitages", (v) => { initAudio(); reglerVolumes(v, r.volMusique ?? 0.6); }),
-    curseur("volVoix", "Voix de Lia", () => {})));
+    curseur("volVoix", "Voix de Yboo", () => {})));
   // L'appli sur l'écran d'accueil
   const appli = el("div", { class: "opt" }, el("h3", {}, "Installer l'appli"));
   const dejaAppli = window.matchMedia && (matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: standalone)").matches);

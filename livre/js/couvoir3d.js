@@ -1,19 +1,21 @@
 // Le couvoir sur la carte : plus d'onglet. On touche le couvoir (ou le bouton « Couvoir ») et la caméra
 // plonge sur le rocher central. Tout se fait en touchant les ateliers 3D de la cour :
-// l'autel des œufs, la couveuse, le sablier, l'établi de l'architecte (améliorer), le Livre, le dirigeable.
+// l'autel des œufs, la couveuse, Yboo le hibou, l'établi de l'architecte (améliorer), le Livre, le dirigeable.
 import { E, changer, maintenant, avancement, manqueChantier } from "./etat.js";
 import { COUVOIR, CHANTIER_COUVOIR, fmtDuree, attenteOeuf } from "./regles.js";
 import { mat, mesh, cone } from "./outils3d.js";
 import { construireOeuf, RAYON_CENTRE } from "./monde.js";
-import { el, styles, icone, toast } from "./ui.js";
+import { el, styles, icone, toast, modale } from "./ui.js";
 import { Son } from "./son.js";
 import { versEcran } from "./scene.js";
 import { extensions, moteurIles, focaliser, particule, fermerFiche, nouvelleFiche, enTete, ctxJeuIles } from "./iles.js";
 import { blocHub, majHub, initHub } from "./couvoir.js";
-import { etape as etapeTuto } from "./tuto.js";
+import { etape as etapeTuto, parler } from "./tuto.js";
 import { ouvrirVillage, villageOuvert } from "./village.js";
 import { ouvrirConstruction, enConstruction, fermerConstruction } from "./construction.js";
 import { portOuvert } from "./expeditions.js";
+import { contenuQuetes, nonPris } from "./journal.js";
+import { TETE, perchoir, poserYboo, majYboo, surAnnonce, grandVoyage, positionYboo, ybooVivant, caresser, absenceYboo, statutYboo } from "./yboo.js";
 
 const T = window.THREE;
 const deg = (d) => (d * Math.PI) / 180;
@@ -58,14 +60,14 @@ styles("couvoir3d", `
 const ATELIERS = [
   { quoi: "autel", nom: "Autel des œufs", ic: "🥚", angle: deg(76), r: 3.25 },
   { quoi: "livre", nom: "Livre des dragons", ic: "📖", angle: deg(110), r: 3.35 },
-  { quoi: "sablier", nom: "Sablier", ic: "⏳", angle: deg(-50), r: 3.3 },
+  { quoi: "yboo", nom: "Yboo", ic: "🦉", angle: deg(-50), r: 3.35 },
   { quoi: "chantier", nom: "Architecte", ic: "🏗️", angle: deg(-14), r: 3.3 },
   { quoi: "quai", nom: "Dirigeable", ic: "🎈", angle: deg(190), r: 3.35 },
   { quoi: "village", nom: "Garde du village", ic: "🛡️", angle: deg(234), r: 3.2 },
   { quoi: "noir", nom: "Œuf noir", ic: "🖤", angle: deg(160), r: 2.1, cache: true },
 ];
-const NOMS = { noir: "Œuf noir", village: "Garde du village", oeufs: "Couveuse", autel: "Autel des œufs", livre: "Livre des dragons", sablier: "Sablier", chantier: "Table d'architecte", quai: "Dirigeable des expéditions" };
-const ICONES = { noir: "🖤", village: "🛡️", oeufs: "🪺", autel: "🥚", livre: "📖", sablier: "⏳", chantier: "📐", quai: "🎈" };
+const NOMS = { noir: "Œuf noir", village: "Garde du village", oeufs: "Couveuse", autel: "Autel des œufs", livre: "Livre des dragons", yboo: "Yboo", chantier: "Table d'architecte", quai: "Dirigeable des expéditions" };
+const ICONES = { noir: "🖤", village: "🛡️", oeufs: "🪺", autel: "🥚", livre: "📖", yboo: "🦉", chantier: "📐", quai: "🎈" };
 
 let G = null; // { groupe, ateliers: {quoi: {g, haut, anim}}, echafaudage, lumiere }
 let calque = null, ficheQuoi = null, dernierNiv = null, fete = null, rafraichi = 0;
@@ -125,27 +127,7 @@ function modeleLivre() {
     if (Math.random() < 0.05) particule(s, new T.Vector3((Math.random() - 0.5) * 0.4, 1.3, (Math.random() - 0.5) * 0.3), 0xffe6a0, new T.Vector3(0, 0.4, 0), { vie: 1.2, taille: 0.35, e: true });
   } };
 }
-function modeleSablier() {
-  const g = new T.Group(); socle(g, 0.5);
-  const cadre = new T.Group(); cadre.position.y = 0.95; g.add(cadre);
-  for (const y of [-0.62, 0.62]) cadre.add(mesh(new T.CylinderGeometry(0.42, 0.42, 0.08, 10).translate(0, y, 0), bois()));
-  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2; const p = mesh(new T.CylinderGeometry(0.04, 0.04, 1.2, 5), bois()); p.position.set(Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36); cadre.add(p); }
-  const verre = mat(0xcfe8ff, { o: 0.28, r: 0.1, m: 0.1 });
-  const haut = mesh(new T.ConeGeometry(0.3, 0.55, 12, 1, true).rotateX(Math.PI).translate(0, 0.3, 0), verre, false); cadre.add(haut);
-  const bas = mesh(new T.ConeGeometry(0.3, 0.55, 12, 1, true).translate(0, -0.3, 0), verre, false); cadre.add(bas);
-  const sable = mat(0xf2c56a, { r: 0.9, e: 0x7a5a10, ei: 0.3 });
-  const sHaut = mesh(new T.ConeGeometry(0.26, 0.45, 12).rotateX(Math.PI).translate(0, 0.32, 0), sable, false); cadre.add(sHaut);
-  const sBas = mesh(new T.ConeGeometry(0.27, 0.42, 12).translate(0, -0.37, 0), sable, false); cadre.add(sBas);
-  const filet = mesh(new T.CylinderGeometry(0.012, 0.012, 0.55, 4).translate(0, -0.27, 0), sable, false); cadre.add(filet);
-  return { g, haut: 2.05, anim: (t) => {
-    const mi = E().oeufs.minuteur;
-    // Le sable descend à mesure que le prochain œuf approche
-    let f = 0.5;
-    if (mi.prochain) { const reste = mi.prochain - maintenant(); const total = attenteOeuf(mi.compte + 1) * 3600e3; f = Math.max(0.02, Math.min(1, reste / total)); }
-    sHaut.scale.set(0.4 + f * 0.6, Math.max(0.05, f), 0.4 + f * 0.6); sBas.scale.set(0.4 + (1 - f) * 0.6, Math.max(0.05, 1 - f), 0.4 + (1 - f) * 0.6);
-    filet.visible = !!mi.prochain; cadre.rotation.y = t * 0.25;
-  } };
-}
+function modeleYboo() { return { g: perchoir(), haut: 3.9, anim: () => {} }; }
 function modeleChantier() {
   const g = new T.Group(); socle(g, 0.6);
   const table = new T.Group(); table.position.y = 0.22; g.add(table);
@@ -225,7 +207,7 @@ function modeleNoir() {
     if (E().oeufNoir && Math.random() < 0.04) particule(s, new T.Vector3((Math.random() - 0.5) * 0.4, 0.6, (Math.random() - 0.5) * 0.4), 0x2a0a3a, new T.Vector3(0, 0.5, 0), { vie: 1.4, taille: 0.6, e: true });
   } };
 }
-const FABRIQUES = { noir: modeleNoir, village: modeleVillage, autel: modeleAutel, livre: modeleLivre, sablier: modeleSablier, chantier: modeleChantier, quai: modeleQuai };
+const FABRIQUES = { noir: modeleNoir, village: modeleVillage, autel: modeleAutel, livre: modeleLivre, yboo: modeleYboo, chantier: modeleChantier, quai: modeleQuai };
 
 // Échafaudage et grue géante pendant le chantier du couvoir
 function modeleEchafaudage() {
@@ -262,9 +244,23 @@ function installer() {
     groupe.add(m.g);
     G.ateliers[a.quoi] = m;
   }
+  // Yboo, perché face à la cour
+  const ay = ATELIERS.find((a) => a.quoi === "yboo"), aa = ATELIERS.find((a) => a.quoi === "autel");
+  poserYboo(groupe, new T.Vector3(Math.cos(ay.angle) * ay.r, 0, Math.sin(ay.angle) * ay.r), Math.atan2(-Math.cos(ay.angle), -Math.sin(ay.angle)), new T.Vector3(Math.cos(aa.angle) * aa.r, 0, Math.sin(aa.angle) * aa.r));
+  surAnnonce(annoncerDernier);
+}
+// À 10 dragons : le dernier œuf, puis Yboo part quelque temps
+let annonceFaite = false;
+function annoncerDernier() {
+  if (annonceFaite || !ctxJeuIles() || ctxJeuIles().ecran !== "iles" || !document.getElementById("modale").hidden || document.querySelector(".histoire, .accueil") || E().oeufs.choix > 0) return;
+  annonceFaite = true;
+  const texte = "Houhou… Dix dragons ! C'était le dernier œuf que j'ai pu trouver sur ce continent. Je pars voir au loin si d'autres attendent, puis je reviendrai sur mon perchoir : mes quêtes, elles, continuent chaque jour. Pour de nouveaux œufs, envoie le dirigeable, attaque des villages et affronte le dragon-roi.";
+  Son.hibou();
+  modale({ titre: "Le dernier œuf de Yboo", contenu: el("div", { class: "yb-dit" }, el("span", { html: TETE }), el("p", {}, texte)), fermable: false, boutons: [{ texte: "Bon voyage, Yboo !", classe: "principal", action: () => grandVoyage() }] });
+  parler(texte);
 }
 
-// Position d'un atelier à l'écran (pour les étiquettes et la flèche de Lia)
+// Position d'un atelier à l'écran (pour les étiquettes et la flèche de Yboo)
 function monde(quoi) {
   const D = moteurIles();
   if (!D || !G) return null;
@@ -284,7 +280,7 @@ function etat(quoi) {
     const min = Math.min(...c.slots.map((s) => Math.max(0, (1 - avancement(s)))));
     return [`${c.slots.length}/${COUVOIR[c.niveau].places} · ${Math.round((1 - min) * 100)} %`, false];
   }
-  if (quoi === "sablier") { const mi = e.oeufs.minuteur; return [e.dragons.length >= 10 ? "Endormi (10 dragons)" : mi.prochain ? fmtDuree(mi.prochain - maintenant()) : "dès 3 dragons", false]; }
+  if (quoi === "yboo") { const n = nonPris(); return [n ? `${n} récompense${n > 1 ? "s" : ""} !` : statutYboo(), n > 0]; }
   if (quoi === "chantier") {
     if (c.chantier) { const r = c.chantier.fin - maintenant(); return [r > 0 ? `Travaux · ${fmtDuree(r)}` : "Terminé !", r <= 0]; }
     if (!CHANTIER_COUVOIR[c.niveau + 1]) return [`Niveau ${c.niveau + 1}/5 · max`, false];
@@ -293,12 +289,12 @@ function etat(quoi) {
   if (quoi === "livre") return [`${e.livre.vus.length}/21`, false];
   if (quoi === "noir") return ["???", true];
   if (quoi === "village") {
-    if (!villageOuvert()) return ["Couvoir niveau 2", false];
+    if (!villageOuvert()) return ["Île Mère niveau 2", false];
     const v = e.village; if (v && v.vague && v.vague.enAttente) return ["Pillards en vue !", true];
     return [`${(v && v.batiments.length) || 0} bâtiments`, false];
   }
   if (quoi === "quai") {
-    if (!portOuvert()) return ["Couvoir niveau 2", false];
+    if (!portOuvert()) return ["Île Mère niveau 2", false];
     const ex = e.expedition;
     if (!ex) return ["Prêt à partir", false];
     const r = ex.fin - maintenant();
@@ -325,6 +321,7 @@ function majEtiquettes() {
   const droiteMax = rc && rc.width && rc.width < window.innerWidth * 0.6 ? rc.left - 50 : window.innerWidth - 10;
   const basMax = fiche ? fiche.getBoundingClientRect().top - 4 : window.innerHeight - 90;
   const hautMin = (document.querySelector(".tuto-bulle:not([hidden])")?.getBoundingClientRect().bottom || 0) + 30;
+  const place = [];
   for (const quoi of ["oeufs", ...ATELIERS.map((a) => a.quoi)]) {
     if (quoi === "noir" && !E().oeufNoir) { const x = etiqs.get(quoi); if (x) x.hidden = true; continue; }
     let e = etiqs.get(quoi);
@@ -337,11 +334,24 @@ function majEtiquettes() {
     const ok = p && p.devant && p.y < basMax && p.y > hautMin && (p.x > gaucheMin || p.y > hudBas) && (p.x < droiteMax || (rc && p.y > rc.bottom + 30)) && p.x < window.innerWidth - 10 && ficheQuoi !== quoi;
     e.hidden = !ok;
     if (!ok) continue;
-    e.style.left = Math.round(p.x) + "px"; e.style.top = Math.round(p.y) + "px";
+    place.push({ e, x: p.x, y: p.y, y0: p.y, l: (e.offsetWidth || 110) / 2 + 3, h: (e.offsetHeight || 40) + 8 });
     const [txt, chaud] = etat(quoi);
     const s = e.querySelector("small"); if (s.textContent !== txt) s.textContent = txt;
     e.classList.toggle("chaud", chaud);
   }
+  place.sort((a, b) => a.y - b.y);
+  for (let tour = 0; tour < 10; tour++) {
+    let bouge = false;
+    for (let i = 0; i < place.length; i++) for (let j = i + 1; j < place.length; j++) {
+      const a = place[i], b = place[j], dx = a.l + b.l - Math.abs(a.x - b.x), dy = (a.y <= b.y ? b.h : a.h) - Math.abs(a.y - b.y);
+      if (dx <= 0 || dy <= 0) continue;
+      bouge = true;
+      if (a.y <= b.y) { a.y -= dy / 2; b.y += dy / 2; } else { a.y += dy / 2; b.y -= dy / 2; }
+    }
+    for (const p of place) p.y = Math.max(hautMin, Math.min(basMax, p.y));
+    if (!bouge) break;
+  }
+  for (const p of place) { p.e._dy = (p.e._dy ?? p.y - p.y0) + ((p.y - p.y0) - (p.e._dy ?? p.y - p.y0)) * 0.2; p.e.style.left = Math.round(p.x) + "px"; p.e.style.top = Math.round(p.y0 + p.e._dy) + "px"; }
 }
 
 // ---------- Fiches ----------
@@ -351,7 +361,7 @@ function ficheResume() {
   const f = nouvelleFiche();
   f.append(enTete(COUVOIR[E().oeufs.couvoir.niveau].nom, sousTitre()));
   const t = el("div", { class: "cv-tuiles" });
-  for (const quoi of ["autel", "oeufs", "sablier", "chantier", "village", "livre", "quai", ...(E().oeufNoir ? ["noir"] : [])]) {
+  for (const quoi of ["autel", "oeufs", "yboo", "chantier", "village", "livre", "quai", ...(E().oeufNoir ? ["noir"] : [])]) {
     const [txt, chaud] = etat(quoi);
     t.append(el("button", { class: "cv-tuile" + (chaud ? " chaud" : ""), "data-quoi": quoi, onclick: () => ouvrirFiche(quoi) }, el("span", { class: "ic" }, ICONES[quoi]), el("b", {}, NOMS[quoi].replace(" des expéditions", "").replace("Livre des dragons", "Livre")), el("small", {}, txt)));
   }
@@ -378,12 +388,16 @@ export function ouvrirFiche(quoi) {
   f.append(enTete(NOMS[quoi], sousTitre(), el("button", { class: "cv-retour", onclick: () => ouvrirFiche("resume") }, "← Couvoir")));
   if (quoi === "noir") {
     f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Un œuf noir, froid comme la nuit. Il ne ressemble à aucun élément connu : ni feu, ni glace, ni eau. Quand on l'approche de la couveuse, elle s'éteint."),
-      el("p", { class: "doux", style: { fontSize: "12px", fontStyle: "italic" } }, "Lia : « Les anciens parlaient d'un quatrième élément, oublié de tous… Cet œuf vient peut-être de là-bas. Ici, il ne pourra jamais éclore. »"),
+      el("p", { class: "doux", style: { fontSize: "12px", fontStyle: "italic" } }, "Yboo : « Les anciens parlaient d'un quatrième élément, oublié de tous… Cet œuf vient peut-être de là-bas. Ici, il ne pourra jamais éclore. »"),
       el("button", { class: "btn petit", onclick: () => { Son.erreur(); toast("La couveuse refuse l'œuf noir : il ne peut pas éclore ici.", "mal"); const a = G && G.ateliers.noir; if (a) { let k = 0; const sec = setInterval(() => { a.g.rotation.z = Math.sin(k * 1.8) * 0.12 * (1 - k / 20); if (++k > 20) { clearInterval(sec); a.g.rotation.z = 0; } }, 30); } } }, "Essayer de le couver")));
   } else if (quoi === "village") {
     f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Au niveau 2, le couvoir réveille l'île Mère : c'est elle qui gouverne ton village. Tu pourras alors construire des fermes, des entrepôts et des tours sur tes îles, et les aménager comme tu veux.")));
+  } else if (quoi === "yboo") {
+    f.append(blocYboo());
+    const p = positionYboo();
+    if (p) { const a = ATELIERS.find((x) => x.quoi === "yboo").angle; D.orbite.viser(p, window.innerWidth / window.innerHeight < 0.8 ? 8.2 : 6.4, Math.atan2(-Math.cos(a), -Math.sin(a)) + 0.28, 1.28); }
   } else if (quoi === "autel") {
-    f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Aucun œuf à choisir pour l'instant. Ils arrivent avec le sablier, les expéditions, les attaques de village et la boutique. Quand un œuf t'attend, l'autel s'illumine.")));
+    f.append(el("div", { class: "bloc" }, el("div", { class: "info" }, "Aucun œuf à choisir pour l'instant. Yboo t'en apporte, et il y en a aussi dans les expéditions, les attaques de village et la boutique. Quand un œuf t'attend, l'autel s'illumine.")));
   } else {
     f.append(el("div", { class: "bloc fiche-couv" }, blocHub(quoi, () => ouvrirFiche(quoi))));
   }
@@ -399,9 +413,50 @@ function entrer(quoi) {
   if (quoi) ouvrirFiche(quoi); else ficheResume();
 }
 extensions.couvoir = entrer;
-extensions.action.couv = (a) => { installer(); ouvrirFiche(a.quoi); };
+extensions.action.couv = (a) => {
+  installer();
+  // Toucher Yboo quand on est déjà avec lui : il réagit
+  if (a.quoi === "yboo" && ficheQuoi === "yboo" && document.querySelector(".fiche-ile")) { caresser(); return; }
+  ouvrirFiche(a.quoi);
+};
+// ---------- La fiche de Yboo ----------
+function texteOeufs() {
+  const e = E(), a = absenceYboo(), mi = e.oeufs.minuteur;
+  if (a) return a.voyage ? `En voyage : il revient dans ${fmtDuree(a.retour - maintenant())}.` : `Parti chercher ton œuf : il revient dans ${fmtDuree(a.retour - maintenant())}.`;
+  if (e.dragons.length >= 10) return "Il a trouvé tous les œufs qu'il pouvait. Il garde tes quêtes.";
+  return mi.prochain ? `Prochain œuf dans ${fmtDuree(mi.prochain - maintenant())}` : "Il cherchera des œufs dès ton troisième dragon.";
+}
+const PAROLES = [
+  "Houhou ! Approche, mage. Les vents m'ont encore raconté tes exploits.",
+  "Un dragon bien nourri et bien logé grandit deux fois plus vite. Regarde au-dessus de leur tête : un petit signe te dit ce qui ne va pas.",
+  "Le feu bat la glace, la glace bat l'eau, l'eau bat le feu. Je le répète depuis trois cents ans.",
+  "Tes entrepôts débordent ? Ouvre le plan sur la table d'architecte et agrandis-les.",
+  "Le quatrième élément… chut. Les murs ont des oreilles, et moi j'ai les plus grandes.",
+  "J'ai vu naître ces îles. Elles flottaient moins haut, et j'avais moins de plumes blanches.",
+  "Le dragon-roi change d'élément à chaque tour. Observe son rythme : il y a toujours un motif.",
+  "Plus ton niveau de mage monte, plus les villages que tu affrontes sont forts. Équitable, n'est-ce pas ?",
+];
+let dernierMot = -1;
+function blocYboo() {
+  const e = E(), absent = !!absenceYboo();
+  const mot = () => { let k; do { k = Math.floor(Math.random() * PAROLES.length); } while (k === dernierMot); dernierMot = k; return PAROLES[k]; };
+  const dit = el("p", {}, absent ? "Son perchoir est vide. Quelques plumes tournent encore dans le vent." : mot());
+  const b = el("div", { class: "yb-bloc", style: { marginTop: "10px" } },
+    el("div", { class: "yb-dit" }, el("span", { html: TETE }), dit),
+    el("div", { class: "info yb-statut" }, texteOeufs()));
+  if (!absent) {
+    b.append(el("div", { class: "actions" },
+      el("button", { class: "btn petit principal", onclick: () => { const m = mot(); dit.textContent = m; parler(m); } }, "Écouter un conseil"),
+      el("button", { class: "btn petit", onclick: () => { Son.clic(); caresser(); } }, "Le caresser"),
+      el("button", { class: "btn petit", onclick: () => { const y = ybooVivant(); if (y) y.o.hululer(); } }, "Houhou !")));
+    if (Math.random() < 0.4) { const y = ybooVivant(); if (y) y.o.hululer(); }
+  }
+  if (e.oeufs.reserve.length) b.append(el("div", { class: "info" }, `Œufs en attente d'une place dans la couveuse : ${e.oeufs.reserve.map((o) => (o.element === "eau" ? "Eau" : o.element === "feu" ? "Feu" : "Glace")).join(", ")}.`));
+  if (e.tuto.etape === "fini") b.append(el("div", { class: "etiquette" }, "Ses quêtes du jour"), contenuQuetes());
+  return b;
+}
 extensions.cibleNom = (nom) => {
-  if (!["autel", "oeufs", "sablier", "chantier", "livre", "quai", "village"].includes(nom)) return null;
+  if (!["autel", "oeufs", "yboo", "chantier", "livre", "quai", "village"].includes(nom)) return null;
   installer();
   const w = monde(nom); if (w) w.y += 0.3; return w;
 };
@@ -415,7 +470,7 @@ function feter(niv) {
   Son.evolution(); setTimeout(() => Son.victoire(), 500);
   const def = COUVOIR[niv];
   if (fete) fete.remove();
-  fete = el("div", { class: "cv-fete" }, el("div", {}, el("div", { class: "etiquette" }, `Couvoir · niveau ${niv + 1}/5`), el("h2", {}, def.nom),
+  fete = el("div", { class: "cv-fete" }, el("div", {}, el("div", { class: "etiquette" }, `Île Mère · niveau ${niv + 1}/5`), el("h2", {}, def.nom),
     el("p", {}, `Dragons jusqu'au niveau ${def.nivMax} · ${def.places} œuf${def.places > 1 ? "s" : ""} à la fois · bâtiments niveau ${niv + 1}`)));
   document.body.append(fete);
   setTimeout(() => { if (fete) { fete.remove(); fete = null; } }, 3700);
@@ -436,6 +491,7 @@ function update(dt) {
   G.groupe.visible = !c.ruine;
   const t = D.t;
   if (!c.ruine) for (const a of Object.values(G.ateliers)) a.anim(t, a.g);
+  if (!c.ruine) { const h = new Date().getHours(); majYboo(t, D.camera, ficheQuoi === "yboo" || D.focus === "centre" && D.orbite.dist < 12, h < 7 || h >= 19 ? 1 : 0.2); }
   // Échafaudage pendant le chantier
   if (c.chantier && !G.echafaudage) { G.echafaudage = modeleEchafaudage(); D.centre.groupe.add(G.echafaudage); G.echafaudage.scale.y = 0.01; }
   if (!c.chantier && G.echafaudage) { D.centre.groupe.remove(G.echafaudage); G.echafaudage = null; }
@@ -461,7 +517,8 @@ function update(dt) {
     rafraichi = 0;
     const fiche = document.querySelector(".fiche-ile");
     if (!fiche) ficheQuoi = null;
-    else if (ficheQuoi === "oeufs" || ficheQuoi === "sablier") majHub();
+    else if (ficheQuoi === "oeufs") majHub();
+    else if (ficheQuoi === "yboo") { const x = fiche.querySelector(".yb-statut"); if (x) x.textContent = texteOeufs(); }
     else if ((ficheQuoi === "chantier" && c.chantier) || (ficheQuoi === "quai" && E().expedition)) {
       const b = fiche.querySelector(".bloc"), d = fiche.scrollTop, q = ficheQuoi;
       if (b) { b.replaceWith(el("div", { class: "bloc" }, blocHub(q, () => ouvrirFiche(q)))); fiche.scrollTop = d; }

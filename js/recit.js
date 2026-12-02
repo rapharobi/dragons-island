@@ -1,19 +1,20 @@
 // L'histoire continue après l'apprentissage : de temps en temps, quand le moment est venu,
-// Lia raconte un nouveau chapitre (le village qui s'éveille, les pillards, la tour du nid…).
+// Yboo raconte un nouveau chapitre (le village qui s'éveille, les pillards, la tour du nid…).
 // Chaque chapitre ne se montre qu'une fois.
 import { E, changer } from "./etat.js";
 import { el } from "./ui.js";
 import { Son } from "./son.js";
 import { parler, MENTOR } from "./tuto.js";
+import { TETE } from "./yboo.js";
 
 const CHAPITRES = [
   {
     id: "village",
     quand: (e) => e.oeufs.couvoir.niveau >= 1,
     pages: [
-      ["Un village s'éveille", "Ton couvoir a grandi. Les dragons sauvages des alentours le sentent : c'est devenu le cœur d'un vrai village."],
-      [`${MENTOR}`, "Dans la cour, touche la table d'architecte : le plan de tes îles montre où bâtir et quoi. scierie, carrière et verger travaillent même quand tu dors. Les entrepôts gardent tes réserves, et les tours protègent le tout."],
-      ["Le niveau du couvoir", "Chaque niveau du couvoir permet de construire plus de bâtiments et de les améliorer, et laisse tes dragons monter plus haut. Garde un œil sur lui."],
+      ["Un village s'éveille", "L'île Mère a grandi. Les dragons sauvages des alentours le sentent : c'est devenu le cœur d'un vrai village."],
+      [`${MENTOR}`, "Dans la cour, touche la table d'architecte : le plan de tes îles montre où bâtir et quoi. Scierie, carrière et verger travaillent même quand tu dors. Les entrepôts gardent tes réserves, et les tours protègent le tout."],
+      ["Le niveau de l'île Mère", "Chaque niveau de l'île Mère permet de construire plus de bâtiments et de les améliorer, et laisse tes dragons monter plus haut. Garde un œil sur lui."],
     ],
   },
   {
@@ -21,7 +22,7 @@ const CHAPITRES = [
     quand: (e) => e.recits && e.recits.village && e.village && e.village.vague && e.village.vague.enAttente,
     pages: [
       ["Des silhouettes au loin", "Une poignée de jeunes dragons sauvages a vu tes réserves. Ils arrivent par le bord de l'île, droit sur tes bâtiments."],
-      [`${MENTOR}`, "Ouvre le Village : tu peux défendre en direct (touche un pillard, ta tablette le frappe et tes dragons foncent dessus) ou laisser tes dragons faire. Les tours tirent toutes seules."],
+      [`${MENTOR}`, "Touche « Défendre » ou la garde du village : tu peux défendre en direct (touche un pillard, ta tablette le frappe et tes dragons foncent dessus) ou laisser tes dragons faire. Les tours tirent toutes seules."],
     ],
   },
   {
@@ -61,7 +62,7 @@ function montrer(c) {
     const [t, p] = c.pages[i];
     z.append(el("div", { class: "carte" },
       el("div", { class: "etiquette", style: { color: "#c9a8ff" } }, "Nouveau chapitre"),
-      el("div", { class: "fenetre" }, etoiles(), el("div", { class: "ile" })),
+      el("div", { class: "fenetre" }, t === MENTOR ? el("span", { class: "yb-dans", html: TETE }) : [...etoiles(), el("div", { class: "ile" })]),
       el("h2", {}, t), el("p", {}, p),
       el("div", { style: { display: "flex", gap: "10px" } },
         el("button", { class: "btn principal", onclick: () => { Son.clic(); i++; if (i >= c.pages.length) fin(); else rendre(); } }, i < c.pages.length - 1 ? "Suite" : "Continuer"))));

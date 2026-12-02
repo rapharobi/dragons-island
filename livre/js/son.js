@@ -70,7 +70,7 @@ const T0 = () => (ctx ? ctx.currentTime + 0.01 : 0);
 // nom : nombre de variantes (sons/nom1.ogg, sons/nom2.ogg…). On en tire une au hasard, avec une petite variation de hauteur.
 const BANQUE = { bois: 5, planche: 5, pierre: 5, verre: 10, coup: 5, doux: 5, neige: 5, roche: 5, herbe: 5, cloche: 3, pieces: 2, tissu: 4, cuir: 1, hache: 1,
   // Voix de créatures (OpenGameArt, CC0) : rugissements, cris, attaques, douleur, grognements
-  rugir: 5, cri: 13, attaque: 6, mort: 4, grogner: 6, souffle: 1, ronfle: 1, lourd: 1, geant: 1 };
+  hibou: 3, rugir: 5, cri: 13, attaque: 6, mort: 4, grogner: 6, souffle: 1, ronfle: 1, lourd: 1, geant: 1 };
 const EXT = { geant: "wav" };
 const tampons = {};
 let chargement = null;
@@ -223,6 +223,13 @@ export const Son = {
     ech("roche", t + 0.03, { vol: 0.35, vitesse: 0.6 });
     osc("sine", 90 - grave * 30, t, 0.2, 0.3, busEffets, { vers: 40 });
   },
+  // Yboo : de vrais hululements (CC0), et le souffle de ses grandes ailes
+  hibou(vol = 0.5) {
+    if (!ctx) return;
+    if (!ech("hibou", T0(), { vol, vitesse: 0.82, varier: 0.05, rev: 0.5 })) { const t = T0(); for (const [d, f] of [[0, 330], [0.5, 300]]) osc("sine", f, t + d, 0.35, 0.16, busEffets, { a: 0.08, vers: f * 0.86, rev: 0.6 }); }
+  },
+  ailes(vol = 0.7) { const t = T0(); for (let i = 0; i < 3; i++) bruit(t + i * 0.24, 0.2, 0.22 * vol, "bandpass", 420, 160, busEffets, { a: 0.07, q: 0.7 }); },
+  page() { const t = T0(); if (!ech("tissu", t, { vol: 0.5, vitesse: 1.5 })) bruit(t, 0.18, 0.2, "highpass", 2500, 5000); },
   glisse() { const t = T0(); bruit(t, 0.12, 0.12, "bandpass", 1800, 900, busEffets, { q: 1.5 }); },
   pas(sol = "roche", grave = 0.5) { const t = T0(); if (!ech(sol, t, { vol: 0.28 + grave * 0.2, vitesse: 0.85 - grave * 0.3, filtre: 3000 - grave * 1500 })) bruit(t, 0.06, 0.25, "lowpass", 400); },
   // Cri d'un dragon : grave = 0 (petit) à 1 (énorme). Avec son identifiant, chaque espèce a sa propre voix.

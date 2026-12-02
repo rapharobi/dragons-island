@@ -71,7 +71,7 @@ export const QUETES = [
   },
   {
     titre: "Le Cœur du Néant", ile: 5,
-    recit: "Au-delà du continent, là où la carte s'arrête, une ombre dévore les îles une à une. Lia tremble : c'est le quatrième élément.",
+    recit: "Au-delà du continent, là où la carte s'arrête, une ombre dévore les îles une à une. Yboo en tremble : c'est le quatrième élément.",
     etapes: [
       { type: "duel", nom: "Les Ombres errantes", texte: "Des dragons vidés de leur couleur, possédés par l'ombre.", ennemis: [["pyrok", 19], ["stalak", 19], ["abyssor", 19], ["ignivelle", 19]] },
       { type: "base", nom: "La Brèche", texte: "Une île déchirée par l'ombre, hérissée de tours noires.", niveau: 10 },

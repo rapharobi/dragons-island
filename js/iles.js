@@ -20,6 +20,7 @@ import { el, styles, toast, barre, recette, icone } from "./ui.js";
 import { Son, Musique } from "./son.js";
 import { GENOMES } from "./genomes.js";
 import { attacher as attacherPortrait } from "./portraits.js";
+import { astuce } from "./yboo.js";
 import { blocNid, etatNid, soucis, pastillesSoucis } from "./nids.js";
 import { signaler, afficher as afficherTuto } from "./tuto.js";
 
@@ -1124,6 +1125,7 @@ function majEtiquettes() {
     const enRecolte = info.etat === "recolte" && info.recolte;
     const humeur = info.ko ? "ko" : d.chantier ? "chantier" : d.expedition ? "expedition" : nage(info) && (info.etat === "pause" || info.etat === "nage") ? (info.habitat === "fond" ? "plonge" : "nage") : info.etat;
     const malEtre = soucis(d);
+    if (malEtre.length && E().tuto.etape === "fini") astuce("soucis", "Vois-tu ce petit signe au-dessus d'un dragon ? Il ne va pas bien : touche-le pour savoir pourquoi, et l'aider d'un geste.");
     const k = `${d.niveau}|${d.pv}|${malEtre.map((x) => x[1])}|${attendPercee(d)}|${humeur}|${enRecolte ? Math.ceil(info.recolte.duree - info.recolte.t) : ""}`;
     if (lab.dataset.k !== k) {
       lab.dataset.k = k; lab.innerHTML = "";
@@ -1262,7 +1264,7 @@ function ficheRuine() {
       Son.recolte("pierre"); toast("Les travaux commencent !", "bon"); signaler("reparation"); ficheRuine();
     } }, "Réparer le couvoir"))));
 }
-// Où la flèche de Lia doit pointer (position à l'écran), pour le tutoriel
+// Où la flèche de Yboo doit pointer (position à l'écran), pour le tutoriel
 function cibleTuto(nom) {
   if (!D || !ctxJeu || ctxJeu.ecran !== "iles" || ctxJeu.moteur.decor !== D) return null;
   let w = null;
@@ -1354,7 +1356,7 @@ function fermerFiche() { document.body.classList.remove("avec-fiche"); if (fiche
 function zoneVisible() {
   const l = window.innerWidth, h = window.innerHeight;
   if (l <= 560) {
-    // Entre le bas de l'interface du haut (barre, conseil de Maëlis) et le haut de la fiche
+    // Entre le bas de l'interface du haut (barre, conseil de Yboo) et le haut de la fiche
     let haut = 50;
     for (const sel of document.body.classList.contains("ecran-iles") ? [".tuto-bulle"] : ["#hud", ".tuto-bulle", "#iles-choix"]) {
       const e = document.querySelector(sel);
@@ -1821,6 +1823,7 @@ function ficheDragon(d) {
     el("div", { class: "ligne" }, el("span", { class: "etiquette" }, "PV"), barre(d.pv, max, "pv"), el("span", { class: "num" }, `${d.pv}/${max}`)),
     el("div", { class: "ligne" }, el("span", { class: "etiquette" }, `Nv ${d.niveau}`), barre(d.xp, xpS || 1, "xp"), el("span", { class: "num doux" }, xpS ? `${Math.floor(d.xp)}/${xpS} XP${d.xpReserve ? ` (+${Math.floor(d.xpReserve)})` : ""}` : "max")),
   );
+  if (auPlafond(d)) astuce("plafond", "Ce dragon a atteint le niveau permis par l'île Mère. Son XP n'est pas perdue : elle l'attend.");
   if (auPlafond(d)) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, `Niveau ${d.niveau} : c'est le maximum avec une île Mère de niveau ${e.oeufs.couvoir.niveau + 1}. Améliore l'île Mère pour qu'il continue à grandir. Son XP n'est pas perdue : elle est gardée en réserve${d.xpReserve ? ` (${Math.floor(d.xpReserve)} XP)` : ""}.`));
   if (d.pv <= 0) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, "K.O. : nourris-le pour qu'il puisse combattre à nouveau."));
   const cleEl = SOURCES[src.element].nourriture;

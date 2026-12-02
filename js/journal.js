@@ -5,6 +5,7 @@ import { el, styles, toast, modale, icone } from "./ui.js";
 import { Son } from "./son.js";
 import { ecouteurs } from "./tuto.js";
 import { extensions, majBoutons } from "./iles.js";
+import { TETE, absenceYboo } from "./yboo.js";
 
 styles("journal", `
 .jr { display: grid; gap: 8px; }
@@ -67,7 +68,7 @@ ecouteurs.push((nom, d) => {
   if (change) { changer(() => {}); majBoutons && majBoutons(); }
 });
 
-export function ouvrirJournal() {
+export function contenuQuetes() {
   const j = journal();
   const rendu = el("div", { class: "jr" });
   const remplir = () => {
@@ -87,14 +88,21 @@ export function ouvrirJournal() {
       j.bonus ? el("b", {}, "· pris ✓") : el("button", { class: "btn petit" + (tout ? " principal" : ""), disabled: !tout, onclick: () => { changer((s) => { BONUS[1](s.ressources, s); s.quetesJour.bonus = true; }); Son.evolution(); toast("Coffre du jour ouvert !", "bon"); remplir(); majBoutons && majBoutons(); } }, "Ouvrir")));
   };
   remplir();
-  modale({ titre: "📜 Journal d'aventure", contenu: rendu, boutons: [{ texte: "Fermer" }] });
+  return rendu;
+}
+export function ouvrirJournal() {
+  const a = absenceYboo();
+  const n = nonPris();
+  modale({ titre: "Les quêtes de Yboo", contenu: el("div", { class: "yb-bloc" },
+    el("div", { class: "yb-dit" }, el("span", { html: TETE }), el("p", {}, a ? `Je suis ${a.voyage ? "en voyage" : "parti chercher ton œuf"}, mais mes quêtes t'attendent. Houhou !` : n ? "Beau travail ! Viens prendre ta récompense." : "Voici ce que les îles attendent de toi aujourd'hui.")),
+    contenuQuetes()), boutons: [{ texte: "Fermer" }, a ? null : { texte: "Voir Yboo", classe: "principal", action: () => extensions.couvoir && extensions.couvoir("yboo") }].filter(Boolean) });
 }
 
-// Le bouton du journal, sur la carte des îles
+// La petite tête de Yboo, sur la carte des îles : ses quêtes du jour
 extensions.boutons.push(() => {
   const e = E();
   if (!e || !e.tuto || e.tuto.etape !== "fini") return null;
   const n = nonPris();
-  return el("button", { class: "btn petit", style: { borderColor: "rgba(242,181,68,.55)" }, onclick: () => { Son.clic(); ouvrirJournal(); } }, "📜 Journal", n ? el("span", { class: "pastille" }, n) : null);
+  return el("button", { class: "yb-tete" + (absenceYboo() ? " absent" : ""), "aria-label": "Les quêtes de Yboo", title: "Yboo", onclick: () => { Son.clic(); if (Math.random() < 0.25) Son.hibou(0.3); ouvrirJournal(); } }, el("span", { html: TETE, style: { display: "grid" } }), n ? el("span", { class: "pastille" }, n) : null);
 });
 export { icone };

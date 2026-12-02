@@ -394,28 +394,13 @@ const batisseurs = new Set();
 let refaireHub = null;
 const refaire = () => (refaireHub ? refaireHub() : rendre());
 export function initHub(ctx) { ctxJeu = ctx; }
-// Contenu d'une fiche du couvoir, sur la carte : « oeufs », « chantier », « livre », « quai », « sablier »
+// Contenu d'une fiche du couvoir, sur la carte : « oeufs », « chantier », « livre », « quai »
 export function blocHub(quoi, refaireFiche) {
   refaireHub = refaireFiche;
   const e = E();
   if (quoi === "oeufs") { blocProgression = el("div", { class: "carte" }); setTimeout(majProgression, 0); return blocProgression; }
   if (quoi === "chantier") return blocChantier();
   if (quoi === "quai") return blocExpedition(refaire, e.tuto && e.tuto.etape === "expedition");
-  if (quoi === "sablier") {
-    const mi = e.oeufs.minuteur;
-    const chaine = el("div", { class: "chaine" });
-    for (let k = mi.compte + 1; k <= mi.compte + 6; k++) chaine.append(el("span", { class: k === mi.compte + 1 ? "ici" : "" }, `${attenteOeuf(k)} h`));
-    const b = el("div", { class: "carte" },
-      el("div", { class: "ligne" }, el("span", {}, "Prochain œuf"), el("b", { class: "num", id: "couv-minuteur" }, mi.prochain ? fmtDuree(mi.prochain - maintenant()) : "dès ton 3e dragon")),
-      el("div", { class: "doux", style: { fontSize: "12px" } }, "Les attentes suivantes :"), chaine,
-      el("div", { class: "doux", style: { fontSize: "12px" } }, e.dragons.length >= 10 ? "Le sablier s'est endormi : à partir de 10 dragons, les œufs viennent des expéditions, des attaques de village, du dragon-roi et de la boutique." : `Œufs reçus : ${mi.compte}. Le sablier s'arrête à 10 dragons.`));
-    if (e.oeufs.reserve.length) {
-      const r = el("div", { class: "chaine" });
-      for (const o of e.oeufs.reserve) r.append(el("span", { style: { color: ELEMENTS[o.element].couleur } }, ELEMENTS[o.element].nom));
-      b.append(el("div", { class: "ligne" }, el("span", {}, "En attente d'une place"), el("b", { class: "num" }, e.oeufs.reserve.length)), r);
-    }
-    return b;
-  }
   if (quoi === "livre") {
     const vus = e.livre.vus.length;
     const coll = el("div", { class: "carte" }, el("div", { class: "ligne" }, el("span", {}, "Dragons découverts"), el("b", { class: "num" }, `${vus}/21`)), barre(vus, 21, ""),

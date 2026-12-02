@@ -4,6 +4,7 @@ import { Moteur } from "./scene.js";
 import { enregistrerElements } from "./modele.js";
 import { DRAGONS, MATERIAUX } from "./regles.js";
 import { niveauMage, ouvrirMage, verifierMage } from "./mage.js";
+import { astuce } from "./yboo.js";
 import { initAudio, Musique, reglerVolumes, Son } from "./son.js";
 import { el, icone, toast, modale } from "./ui.js";
 import { ecranAccueil } from "./portail.js";
@@ -193,7 +194,7 @@ async function demarrer() {
   setInterval(majHud, 1000);
   // Entrepôts pleins : on prévient (une fois toutes les 20 s au plus)
   let dernierPlein = 0;
-  surPlein((perdu) => { if (Date.now() - dernierPlein < 20000) return; dernierPlein = Date.now(); toast(`Entrepôts pleins : ${Object.keys(perdu).map((k) => (MATERIAUX[k] ? MATERIAUX[k].nom : k).toLowerCase()).join(", ")}. Améliore-les pour en garder plus.`, "mal"); });
+  surPlein((perdu) => { if (Date.now() - dernierPlein < 20000) return; dernierPlein = Date.now(); toast(`Entrepôts pleins : ${Object.keys(perdu).map((k) => (MATERIAUX[k] ? MATERIAUX[k].nom : k).toLowerCase()).join(", ")}. Améliore-les pour en garder plus.`, "mal"); astuce("plein", "Tes entrepôts débordent ! Ouvre le plan sur la table d'architecte, construis un entrepôt ou améliore-le : tu garderas bien plus."); });
   // L'histoire reprend de temps en temps, et le chantier du couvoir prévient quand il est fini
   setInterval(() => {
     verifierRecits(ctx);
@@ -212,7 +213,7 @@ async function demarrer() {
     // Fin de la réparation du couvoir : la cinématique se joue sur les îles
     if (E().cineReparation && ctx.ecran === "iles" && document.getElementById("modale").hidden) { E().cineReparation = false; Iles.cinematiqueReparation(() => signaler("reparation_finie")); }
     verifierExpedition();
-    if (ctx.ecran === "iles" && document.getElementById("modale").hidden && !document.querySelector(".histoire") && !document.body.classList.contains("en-bataille") && !document.body.classList.contains("mode-construction")) verifierMage();
+    if (ctx.ecran === "iles" && document.getElementById("modale").hidden && !document.querySelector(".histoire") && !document.body.classList.contains("en-bataille") && !document.body.classList.contains("mode-construction") && verifierMage()) astuce("mage", "Ton niveau de mage grandit avec tout ce que tu fais. Touche son badge, en haut à gauche, pour voir les récompenses à venir.");
     if (E().chantierFini) { delete E().chantierFini; toast("Le chantier du couvoir est terminé !", "bon"); }
   }, 2000);
   // Écran d'accueil : le portail magique (sans les îles derrière)
@@ -222,7 +223,7 @@ async function demarrer() {
     majHud();
     // On arrive du ciel : la caméra plonge vers les îles
     Iles.decor(ctx).plongee();
-    // Nouvelle partie : les ruines du couvoir, et Lia qui demande ton nom
+    // Nouvelle partie : les ruines du couvoir, et Yboo qui demande ton nom
     if (etapeTuto() === "nom") { ctx.aller("iles"); setTimeout(accueillir, 600); }
     else if (E().intro && etapeTuto() === "histoire") { document.getElementById("hud").hidden = true; document.getElementById("nav").hidden = true; histoire(() => { ctx.aller("couvoir", { intro: true }); }); }
     else if (E().intro && !E().ilesVisibles) ctx.aller("couvoir", { intro: true });

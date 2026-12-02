@@ -5,9 +5,10 @@ import { PAR_ID, ELEMENTS, DRAGONS, pvMax, xpSuivant } from "./regles.js";
 import { DONNEES } from "./donnees.js";
 import { el, styles, modale, toast, fermerModale } from "./ui.js";
 import { Son } from "./son.js";
+import { YBOO, TETE, parleYboo, astuce } from "./yboo.js";
 
 let ctx = null, bulle = null, reduite = false;
-export const MENTOR = "Lia";
+export const MENTOR = YBOO;
 const NB_ETAPES = 12;
 
 styles("tuto", `
@@ -15,11 +16,11 @@ styles("tuto", `
 .tuto-bulle.haut { bottom: auto; top: calc(var(--hud) + 46px); left: 50%; transform: translateX(-50%); }
 .tuto-bulle.reduite { grid-template-columns: 30px auto; padding: 4px 12px 4px 4px; width: auto; bottom: auto; top: calc(var(--hud) + 6px); left: auto; right: var(--bord-d); transform: none; cursor: pointer; align-items: center; gap: 8px; }
 .tuto-bulle.reduite .portrait { width: 30px; height: 30px; }
-.tuto-bulle.reduite .portrait svg { width: 20px; height: 20px; }
+.tuto-bulle.reduite .portrait svg { width: 27px; height: 27px; }
 .tuto-bulle .reduire { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: var(--doux); font-size: 18px; line-height: 1; padding: 2px 6px; }
 .tuto-bulle .portrait { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #c8a8ff, #4a2a8a 70%); display: grid; place-items: center; box-shadow: 0 0 18px rgba(170, 120, 255, .5); }
-.tuto-bulle .portrait svg { width: 22px; height: 22px; }
-.tuto-bulle .portrait.parle, .lia-st .logo.parle { animation: lia-parle .32s ease-in-out infinite alternate; }
+.tuto-bulle .portrait svg { width: 30px; height: 30px; }
+.tuto-bulle .portrait.parle, .lia-st .tete.parle { animation: lia-parle .32s ease-in-out infinite alternate; }
 @keyframes lia-parle { from { transform: scale(1); box-shadow: 0 0 10px rgba(170,120,255,.4); } to { transform: scale(1.14); box-shadow: 0 0 26px rgba(200,160,255,.95); } }
 .tuto-bulle b { font-family: var(--titre); color: #cdb4ff; font-size: 14px; }
 .tuto-bulle p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
@@ -28,11 +29,13 @@ styles("tuto", `
 .tuto-bulle .passer { background: none; border: 0; color: var(--doux); font-size: 11px; text-decoration: underline; padding: 0; }
 .tuto-bulle .etape { font-size: 10px; color: var(--doux); font-family: var(--mono); }
 .lia-st { position: fixed; z-index: 44; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 78px); width: min(520px, calc(100vw - 24px)); display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 14px; background: rgba(10, 8, 18, .82); border: 1px solid rgba(190,150,255,.35); pointer-events: none; animation: entre .25s; }
-.lia-st .logo { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #c8a8ff, #4a2a8a 70%); }
-.lia-st .logo svg { width: 18px; height: 18px; }
+.lia-st .tete { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #c8a8ff, #4a2a8a 70%); }
+.lia-st .tete svg { width: 27px; height: 27px; }
 .lia-st p { margin: 0; font-size: 13px; line-height: 1.45; color: #9a8fb8; }
 .lia-st p span.dit { color: #f2ecff; }
 body:has(.histoire) .lia-st { display: none; }
+body.mode-construction .lia-st { bottom: auto; top: calc(var(--hud) + 66px); }
+body.mode-construction .tuto-bulle.reduite { top: calc(var(--hud) + 62px); }
 #nav a.tuto-cible { animation: pulse 1.2s infinite; color: #cdb4ff; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(190,150,255,.0); } 50% { box-shadow: 0 0 0 4px rgba(190,150,255,.55); } }
 .histoire { position: fixed; z-index: 45; left: 50%; transform: translateX(-50%); bottom: calc(var(--bas) + 80px); width: min(520px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 16px; background: rgba(20, 14, 34, .95); border: 1px solid rgba(190,150,255,.5); box-shadow: 0 10px 40px rgba(0,0,0,.55); text-align: left; animation: entre .3s; }
@@ -53,7 +56,7 @@ body:has(.histoire) .lia-st { display: none; }
 .choix-4 button:hover { background: color-mix(in srgb, var(--el) 16%, transparent); }
 .choix-4 button b { font-family: var(--titre); }
 .choix-4 button small { color: var(--doux); font-size: 11px; }
-@media (max-width: 560px) { .tuto-bulle { left: var(--bord-g); right: var(--bord-d); width: auto; transform: none; grid-template-columns: 30px 1fr; gap: 10px; padding: 8px 12px; max-height: 34vh; overflow: auto; } .tuto-bulle .portrait { width: 30px !important; height: 30px !important; } .tuto-bulle .portrait svg { width: 20px; height: 20px; } .tuto-bulle .bas { margin-top: 4px; } .tuto-bulle .portrait { width: 36px; height: 36px; } .tuto-bulle p { font-size: 12px; } .tuto-bulle.haut { top: calc(var(--hud) + 34px); left: var(--bord-g); right: var(--bord-d); transform: none; } .tuto-bulle.haut2 { bottom: auto; top: calc(var(--hud) + 100px); } .tuto-bulle.reduite { left: auto; right: var(--bord-d); top: calc(var(--hud) + 54px); } }
+@media (max-width: 560px) { .tuto-bulle { left: var(--bord-g); right: var(--bord-d); width: auto; transform: none; grid-template-columns: 30px 1fr; gap: 10px; padding: 8px 12px; max-height: 34vh; overflow: auto; } .tuto-bulle .portrait { width: 30px !important; height: 30px !important; } .tuto-bulle .portrait svg { width: 27px; height: 27px; } .tuto-bulle .bas { margin-top: 4px; } .tuto-bulle .portrait { width: 36px; height: 36px; } .tuto-bulle p { font-size: 12px; } .tuto-bulle.haut { top: calc(var(--hud) + 34px); left: var(--bord-g); right: var(--bord-d); transform: none; } .tuto-bulle.haut2 { bottom: auto; top: calc(var(--hud) + 100px); } .tuto-bulle.reduite { left: auto; right: var(--bord-d); top: calc(var(--hud) + 54px); } }
 `);
 
 styles("tuto-lia", `
@@ -65,20 +68,20 @@ styles("tuto-lia", `
 .triangle-boite { display: grid; gap: 10px; } .triangle-boite svg { width: min(300px, 100%); display: block; margin: 0 auto; font-family: var(--titre); }
 .triangle-boite p { margin: 0; line-height: 1.5; }
 `);
-const RUNE = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v18M7 7l10 10M17 7 7 17"/><circle cx="12" cy="12" r="8" stroke-opacity=".6"/></svg>';
+const RUNE = TETE;
 
 const nomPremier = () => { const d = E().dragons[0]; return d ? PAR_ID[d.id].nom : "ton dragon"; };
 const tous3 = () => { const els = new Set(E().dragons.map((d) => PAR_ID[d.id].element)); return els.size >= 3; };
 
-// ---------- Le grand guide de Lia ----------
+// ---------- Le grand guide de Yboo ----------
 // De la ruine du couvoir jusqu'à la ligue : 3 œufs, 3 îles qui surgissent, des combats de plus en plus grands,
-// le village, une défense, une attaque, une expédition, puis le duel classé. Lia laisse souffler entre les étapes.
+// le village, une défense, une attaque, une expédition, puis le duel classé. Yboo laisse souffler entre les étapes.
 const dernier = () => { const l = E().dragons; return l[l.length - 1]; };
 const nomDernier = () => { const d = dernier(); return d ? PAR_ID[d.id].nom : "ton dragon"; };
 const ileDe = () => { const d = dernier(); return d ? PAR_ID[d.id].element : "feu"; };
 const nomIle = (elx) => (elx === "eau" ? "d'Eau" : elx === "feu" ? "de Feu" : "de Glace");
 const nomJoueur = () => (E().joueur && E().joueur.nom) || "mage";
-// Ce que Lia dit de chaque dragon de départ
+// Ce que Yboo dit de chaque dragon de départ
 const PRESENTATIONS = {
   braisil: "Il a le sang chaud et ne recule jamais : sa flamme grandira avec lui.",
   givrelin: "Calme et patient, il gèle ce qu'il touche. Un vrai bouclier.",
@@ -133,24 +136,24 @@ const ETAPES = {
   chantier: {
     cible: "iles", vise: () => "chantier",
     entree: (e) => { e.ressources.gemmes = (e.ressources.gemmes || 0) + 30; },
-    texte: () => { const r = E().ressources; return `Cinq dragons ! Le couvoir peut grandir. Il faut 40 brindilles (${Math.min(40, r.brindilles)}) et 40 pierres (${Math.min(40, r.pierres)}) : récolte sur tes îles si besoin. Puis touche l'architecte dans la cour du couvoir, choisis tes bâtisseurs et lance le chantier : 6 h, une heure de moins par dragon. Je t'ai donné 30 gemmes pour le finir tout de suite.`; },
+    texte: () => { const r = E().ressources; return `Cinq dragons : l'île Mère peut grandir ! Il faut 40 brindilles (${Math.min(40, r.brindilles)}) et 40 pierres (${Math.min(40, r.pierres)}). Touche la table d'architecte, puis l'île Mère au centre du plan, et lance le chantier. Mes 30 gemmes le finiront tout de suite.`; },
     fini: () => E().oeufs.couvoir.niveau >= 1, suite: "batir",
   },
   batir: {
     cible: "iles", vise: () => "libre",
     entree: (e) => { e.ressources.brindilles += 30; e.ressources.pierres += 40; },
-    texte: () => "Ton couvoir est devenu le cœur d'un village ! Je t'offre des pierres et des brindilles pour commencer. Touche la table d'architecte sur l'île Mère : le plan s'ouvre. Choisis une île, puis construis une scierie ou une carrière. Elles produisent toutes seules, même quand tu dors.",
+    texte: () => "Ton village s'éveille ! Touche la table d'architecte, choisis une île, puis une scierie ou une carrière et un emplacement qui brille. Elles produisent même quand tu dors.",
     quand: (n, d) => n === "construit" && ["scierie", "carriere", "verger"].includes(d), suite: "tourd",
   },
   tourd: {
     cible: "iles", vise: () => "libre",
     entree: (e) => { e.ressources.brindilles += 20; e.ressources.pierres += 50; },
-    texte: () => "Il faut aussi défendre tout ça. Rouvre le plan avec la table d'architecte et construis une tour : la lave brûle, le givre ralentit, l'eau repousse. Elle tirera toute seule.",
+    texte: () => "Il faut aussi défendre tout ça. Construis une tour sur le plan : la lave brûle, le givre ralentit, l'eau repousse.",
     quand: (n, d) => n === "construit" && String(d).startsWith("tour"), suite: "defense",
   },
   defense: {
     cible: "iles",
-    texte: () => "Attention, des pillards ont repéré ton village ! Ils arrivent par les bords des îles et visent tes bâtiments, puis le couvoir par les ponts. Touche-les : ta tablette les frappe et tes dragons foncent dessus.",
+    texte: () => "Attention, des pillards ont repéré ton village ! Touche-les : ta tablette les frappe et tes dragons foncent dessus.",
     bouton: { texte: "Défendre !", action: () => import("./village.js").then((m) => m.lancerVagueGuide()) },
     quand: (n) => n === "vague_finie", suite: "attaque",
   },
@@ -162,7 +165,7 @@ const ETAPES = {
   expedition: {
     cible: "iles", vise: () => (E().oeufs.choix > 0 ? "autel" : E().oeufs.couvoir.slots.length ? "oeufs" : "quai"),
     entree: (e) => { e.ressources.braises = (e.ressources.braises || 0) + 4; },
-    texte: () => `Le butin contenait un œuf ! Fais-le éclore au couvoir (4 braises offertes). Puis envoie le dirigeable du couvoir en expédition chercher un autre œuf : pour cette première, quelques minutes suffisent. Tu as ${E().dragons.length}/7 dragons.`,
+    texte: () => `Le butin contenait un œuf ! Fais-le éclore (4 braises offertes), puis envoie le dirigeable chercher un autre œuf. Tu as ${E().dragons.length}/7 dragons.`,
     fini: () => E().dragons.length >= 7, suite: "ligue",
   },
   ligue: {
@@ -173,12 +176,12 @@ const ETAPES = {
   },
   fin: {
     cible: null,
-    texte: () => `Tu as tout vu, ${nomJoueur()} ! Récolte, nourris tes dragons, agrandis le couvoir (7 dragons au niveau 5 pour le niveau 3), défends ton village, attaque, pars en expédition et grimpe dans les ligues. La tour du nid t'attend aussi dans Combat. Les dragons comptent sur toi !`,
+    texte: () => `Tu as tout vu, ${nomJoueur()} ! Pour la suite, il te faudra 7 dragons au niveau 5. Mes quêtes du jour t'attendent sur mon perchoir.`,
     bouton: { texte: "Terminer le guide", action: () => terminer() },
   },
 };
 
-// Accueil : Lia se présente et demande le nom du joueur
+// Accueil : Yboo se présente et demande le nom du joueur
 export function accueillir() {
   const champ = el("input", { type: "text", maxlength: 18, placeholder: "Ton nom de mage", style: { width: "100%", padding: "12px", borderRadius: "10px", border: "1px solid rgba(190,150,255,.5)", background: "rgba(255,255,255,.05)", color: "inherit", font: "inherit", fontSize: "16px" } });
   const valider = () => {
@@ -190,11 +193,11 @@ export function accueillir() {
   modale({
     titre: `Je suis ${MENTOR}`,
     contenu: el("div", { style: { display: "grid", gap: "10px" } },
-      el("p", { style: { margin: 0 } }, "Bienvenue, voyageur du portail. Je suis la gardienne des dragons de ces îles… enfin, de ce qu'il en reste. Comment t'appelles-tu ?"), champ),
+      el("p", { style: { margin: 0 } }, "Houhou ! Bienvenue, voyageur du portail. Je suis le vieux hibou qui veille sur les dragons de ces îles… enfin, sur ce qu'il en reste. Comment t'appelles-tu ?"), champ),
     boutons: [{ texte: "C'est moi !", classe: "principal", action: valider }],
     fermable: false,
   });
-  parler("Bienvenue, voyageur du portail. Je suis Lia, la gardienne des dragons de ces îles. Comment t'appelles-tu ?");
+  Son.hibou(); parler("Houhou ! Bienvenue, voyageur du portail. Je suis Yboo, le gardien des dragons de ces îles. Comment t'appelles-tu ?");
   setTimeout(() => champ.focus(), 300);
 }
 
@@ -205,53 +208,80 @@ export function initTuto(c) {
   requestAnimationFrame(placerFleche);
 }
 
-// ---------- La voix de Lia (synthèse vocale du navigateur, en français) ----------
+// ---------- La voix de Yboo : la meilleure voix française du téléphone, plus grave et plus posée, avec un vrai hululement de temps en temps ----------
 let dernierParle = null;
 function voixActive() { const e = E(); return !e || !e.reglages || e.reglages.voixLia !== false; }
 function basculerVoix() { const v = !voixActive(); changer((s) => { s.reglages.voixLia = v; }); if (!v && window.speechSynthesis) speechSynthesis.cancel(); else dernierParle = null; }
+// Les voix « naturelles » d'abord, masculines si possible, et le français de France
 function voixFr() {
   const l = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^fr/i.test(v.lang));
-  return l.find((v) => /amélie|amelie|audrey|julie|denise|hortense|marie|léa|celine|céline|female|femme/i.test(v.name)) || l.find((v) => /google/i.test(v.name)) || l[0] || null;
+  const note = (v) => (/natural|neural|enhanced|premium|améliorée|siri|online|wavenet/i.test(v.name) ? 8 : 0)
+    + (/thomas|henri|paul|claude|rémy|remy|nicolas|daniel|antoine|alain|gérard|gerard|jacques|male|homme/i.test(v.name) && !/female|femme/i.test(v.name) ? 5 : 0)
+    + (/google/i.test(v.name) ? 3 : 0) + (/fr[-_]FR/i.test(v.lang) ? 2 : 0) + (v.localService === false ? 1 : 0);
+  return l.sort((a, b) => note(b) - note(a))[0] || null;
 }
-// Sous-titres : chaque fois que Lia parle, le texte s'affiche en bas avec son logo qui s'anime
+// Sous-titres : chaque fois que Yboo parle, le texte s'affiche en bas avec son logo qui s'anime
 let st = null, stFin = null, stMinuteur = null;
 function sousTitres(texte) {
   if (st) st.remove();
   clearInterval(stMinuteur); clearTimeout(stFin);
-  const mots = String(texte).split(/(\s+)/);
-  const p = el("p", {}, mots.map((m) => el("span", {}, m)));
-  const logo = el("div", { class: "logo parle", html: RUNE });
+  const p = el("p"), logo = el("div", { class: "tete parle", html: TETE });
   st = el("div", { class: "lia-st", "aria-live": "polite" }, logo, p);
   document.body.append(st);
-  const spans = [...p.children];
-  let k = 0;
-  const allumer = (jusqua) => { for (; k < spans.length && k <= jusqua; k++) spans[k].classList.add("dit"); };
-  const finir = () => { allumer(spans.length); logo.classList.remove("parle"); document.querySelector(".tuto-bulle .portrait")?.classList.remove("parle"); clearInterval(stMinuteur); stFin = setTimeout(() => { if (st) { st.remove(); st = null; } }, 2600); };
   document.querySelector(".tuto-bulle .portrait")?.classList.add("parle");
-  return { spans, allumer, finir, texte };
+  const moi = st;
+  // Seule la phrase en cours est affichée : le reste de l'écran reste libre
+  const s = { spans: [], phrase(ph) { if (st !== moi) return; p.innerHTML = ""; s.spans = ph.split(/(\s+)/).map((m) => el("span", {}, m)); p.append(...s.spans); s.k = 0; }, k: 0,
+    allumer(n) { for (; s.k < s.spans.length && s.k <= n; s.k++) s.spans[s.k].classList.add("dit"); },
+    finir() { s.allumer(s.spans.length); logo.classList.remove("parle"); document.querySelector(".tuto-bulle .portrait")?.classList.remove("parle"); clearInterval(stMinuteur); stFin = setTimeout(() => { if (st === moi) { st.remove(); st = null; } }, 1800); } };
+  s.phrase(texte);
+  return s;
 }
+// Phrase par phrase, avec une intonation qui varie un peu : moins robotique
+let tour = 0;
 export function parler(texte) {
   if (!texte) return;
-  const s = sousTitres(texte);
-  const sansVoix = () => { let i = 0; stMinuteur = setInterval(() => { i += 2; s.allumer(i); if (i >= s.spans.length) s.finir(); }, 160); };
-  if (!voixActive() || !window.speechSynthesis) { sansVoix(); return; }
+  const moi = ++tour, s = sousTitres("");
+  const phrases = String(texte).split(/(?<=[.!?…])\s+/).filter(Boolean);
+  const fini = () => { if (moi !== tour) return; parleYboo(false); s.finir(); };
+  parleYboo(true);
+  if (Math.random() < 0.14) Son.hibou(0.32);
+  // Sans voix : on lit à vitesse normale, phrase après phrase
+  const lire = (n) => {
+    if (moi !== tour) return;
+    if (n >= phrases.length) { fini(); return; }
+    s.phrase(phrases[n]);
+    clearInterval(stMinuteur); let i = 0;
+    stMinuteur = setInterval(() => { if (moi !== tour) return; i += 2; s.allumer(i); if (i >= s.spans.length + 3) { clearInterval(stMinuteur); lire(n + 1); } }, 160);
+  };
+  if (!voixActive() || !window.speechSynthesis || (E().reglages.volVoix ?? 1) <= 0) { lire(0); return; }
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(texte.replace(/[«»]/g, ""));
-    const v = voixFr(); if (v) u.voice = v;
-    u.lang = "fr-FR"; u.rate = 1.04; u.pitch = 1.15;
-    u.volume = Math.max(0, Math.min(1, E().reglages.volVoix ?? 1));
-    // Les mots s'allument au rythme de la voix
-    let pos = 0;
-    u.onboundary = (ev) => { if (ev.name && ev.name !== "word") return; let c = 0, idx = 0; for (; idx < s.spans.length; idx++) { c += s.spans[idx].textContent.length; if (c > ev.charIndex) break; } pos = idx; s.allumer(idx); };
-    u.onend = () => s.finir(); u.onerror = () => s.finir();
-    speechSynthesis.speak(u);
-    // Si le navigateur ne donne pas le rythme des mots, on avance à vitesse de lecture
-    setTimeout(() => { if (pos === 0 && st) sansVoix(); }, 1200);
-  } catch (e) { sansVoix(); }
+    const v = voixFr();
+    let parti = false, reste = phrases.length;
+    phrases.forEach((ph, n) => {
+      const u = new SpeechSynthesisUtterance(ph.replace(/[«»]/g, "").replace(/Yboo/g, "Ibou").replace(/Houhou/gi, "Hou, hou"));
+      if (v) u.voice = v;
+      u.lang = "fr-FR";
+      u.rate = 0.93 + (n % 3) * 0.02; u.pitch = /\?$/.test(ph) ? 0.82 : /!$/.test(ph) ? 0.78 : 0.7 + (n % 2) * 0.04;
+      u.volume = Math.max(0, Math.min(1, E().reglages.volVoix ?? 1));
+      let mots = false;
+      u.onstart = () => {
+        if (moi !== tour) return;
+        parti = true; s.phrase(ph);
+        // Si le téléphone ne donne pas le rythme des mots, on avance à vitesse de lecture
+        clearInterval(stMinuteur); let i = 0;
+        stMinuteur = setInterval(() => { if (mots || moi !== tour) return; i += 1; s.allumer(i); }, 130);
+      };
+      u.onboundary = (ev) => { if (moi !== tour || (ev.name && ev.name !== "word")) return; mots = true; let c = 0, idx = 0; for (; idx < s.spans.length; idx++) { c += s.spans[idx].textContent.length; if (c > ev.charIndex) break; } s.allumer(idx); };
+      u.onend = u.onerror = () => { if (--reste <= 0) fini(); };
+      speechSynthesis.speak(u);
+    });
+    setTimeout(() => { if (!parti && moi === tour) lire(0); }, 2200);
+  } catch (e) { lire(0); }
 }
 
-// ---------- La flèche de Lia : montre où toucher ----------
+// ---------- La flèche de Yboo : montre où toucher ----------
 const fleche = el("div", { class: "tuto-fleche", hidden: true, html: '<svg viewBox="0 0 40 52" aria-hidden="true"><path d="M20 50 4 28h10V2h12v26h10z" fill="#f2b544" stroke="#fff6d8" stroke-width="2.5" stroke-linejoin="round"/></svg>' });
 function placerFleche() {
   requestAnimationFrame(placerFleche);
@@ -260,7 +290,9 @@ function placerFleche() {
   const et = tutoActif() ? ETAPES[etape()] : null;
   const modaleOuverte = !document.getElementById("modale")?.hidden || document.querySelector(".histoire");
   if (et && !modaleOuverte && ctx) {
-    if (et.cible && ctx.ecran !== et.cible) {
+    const plan = window.__construction && window.__construction();
+    if (plan) p = plan(etape());
+    else if (et.cible && ctx.ecran !== et.cible) {
       const a = document.querySelector(`#nav a[href="#${et.cible}"]`);
       if (a && !document.getElementById("nav").hidden) { const r = a.getBoundingClientRect(); p = { x: r.left + r.width / 2, y: r.top - 4 }; }
     } else if (et.vise && ctx.cibleTuto && ctx.ecran === "iles" && !document.querySelector(".fiche-ile")) p = ctx.cibleTuto(et.vise());
@@ -332,7 +364,7 @@ export function afficher() {
   if (!et) return;
   const enCombat = ctx && ctx.ecran === "combat" && document.querySelector(".cb-haut");
   // Pendant un combat, seulement la pastille (le conseil du combat s'affiche ailleurs)
-  if (reduite || enCombat) {
+  if (reduite || enCombat || document.body.classList.contains("mode-construction")) {
     bulle = el("aside", { class: "tuto-bulle reduite", role: "button", tabindex: 0, title: "Afficher le conseil", onclick: () => { reduite = false; afficher(); } },
       el("div", { class: "portrait", html: RUNE }), el("b", {}, MENTOR));
     document.body.append(bulle);
@@ -345,7 +377,7 @@ export function afficher() {
     el("div", { class: "portrait", html: RUNE }),
     el("div", {},
       el("b", {}, MENTOR),
-      el("button", { class: "voix", "aria-label": voixActive() ? "Couper la voix de Lia" : "Activer la voix de Lia", title: "Voix de Lia", onclick: () => { basculerVoix(); afficher(); } }, voixActive() ? "🔊" : "🔇"),
+      el("button", { class: "voix", "aria-label": voixActive() ? "Couper la voix de Yboo" : "Activer la voix de Yboo", title: "Voix de Yboo", onclick: () => { basculerVoix(); afficher(); } }, voixActive() ? "🔊" : "🔇"),
       el("p", { onclick: (ev) => ev.currentTarget.closest(".tuto-bulle").classList.toggle("ouvert") }, et.texte()),
       el("div", { class: "bas" },
         el("button", { class: "passer", onclick: () => modale({ titre: "Passer l'apprentissage ?", contenu: "Tu pourras retrouver toutes les règles dans le Livre.", boutons: [{ texte: "Continuer l'apprentissage" }, { texte: "Passer", classe: "danger", action: () => terminer(true) }] }) }, "Passer l'apprentissage"),
@@ -370,8 +402,9 @@ export function conseilCombat() {
 function terminer(passe = false) {
   changer((e) => { e.tuto.etape = "fini"; demarrerMinuteur(); noter(passe ? "Apprentissage passé." : "Apprentissage terminé."); });
   afficher();
-  if (!passe) { Son.victoire(); toast("Le portail restera ouvert. Bonne chance, mage !", "bon"); }
+  if (!passe) { Son.victoire(); toast("Le portail restera ouvert. Houhou, bonne chance, mage !", "bon"); }
   if (ctx) ctx.majHud();
+  astuce("perchoir", "Je reste sur mon perchoir, dans la cour. Touche ma petite tête en haut à droite : mes quêtes du jour t'y attendent.");
 }
 
 // ---------- Histoire d'ouverture ----------
@@ -379,7 +412,7 @@ export function histoire(suite) {
   const pages = [
     ["Ta tablette magique", "Tu es un mage. Ta tablette n'est pas un simple objet : quand tu la touches, elle ouvre un portail vers un autre monde."],
     ["Le monde des dragons", "À travers ta tablette, tu découvres trois îles qui flottent dans le ciel : une île de feu, une île de glace, une île d'eau. Sur un rocher, au milieu, trois œufs t'attendent."],
-    [`Je suis ${MENTOR}`, `Gardienne des portails, je guide les nouveaux venus. D'autres mages ont une tablette comme la tienne, et ils adorent les duels. Pour leur tenir tête, il te faudra une couvée forte. Commence par choisir un œuf.`],
+    [`Je suis ${MENTOR}`, `Vieux hibou et gardien des portails, je guide les nouveaux venus. D'autres mages ont une tablette comme la tienne, et ils adorent les duels. Pour leur tenir tête, il te faudra une couvée forte. Commence par choisir un œuf.`],
   ];
   let i = 0;
   const z = el("div", { class: "histoire" });

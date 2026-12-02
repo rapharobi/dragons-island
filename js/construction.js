@@ -12,7 +12,8 @@ import { versEcran } from "./scene.js";
 import { photo } from "./portraits.js";
 import { el, styles, toast, icone } from "./ui.js";
 import { Son } from "./son.js";
-import { signaler } from "./tuto.js";
+import { signaler, afficher as afficherTuto } from "./tuto.js";
+import { astuce } from "./yboo.js";
 
 const T = window.THREE;
 const NOM_ILE = { feu: "Île de Feu", glace: "Île de Glace", eau: "Île d'Eau", centre: "Île Mère" };
@@ -86,7 +87,9 @@ export function ouvrirConstruction(lieu = "tout") {
   }
   initHub(ctx);
   aller(lieu);
+  afficherTuto();
   signaler("construction_ouverte");
+  astuce("plan", "Voici le plan. Un doigt pour glisser, deux pour zoomer et tourner. Touche une île pour y bâtir, ou l'île Mère pour la faire grandir.");
 }
 export function fermerConstruction() {
   if (!S.actif) return;
@@ -101,8 +104,19 @@ export function fermerConstruction() {
   ctx.moteur.definirZone(null);
   ctx.majHauteurHud && ctx.majHauteurHud();
   if (ctx.ecran === "iles") focaliser("centre");
+  afficherTuto();
 }
 extensions.quitter = fermerConstruction;
+// Où le guide doit pointer sur le plan, selon l'étape
+window.__construction = () => (S.actif ? (etape) => {
+  const milieu = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.left + Math.min(r.width, 124) / 2, y: r.top + 6 } : null; };
+  if (etape === "chantier") return S.lieu === "centre" ? milieu(dom.bas.querySelector(".btn.principal")) : S.lieu === "tout" ? milieu(dom.bas.querySelector(".cs-chip")) : milieu(dom.haut.querySelector(".btn"));
+  if (etape !== "batir" && etape !== "tourd") return null;
+  if (S.lieu === "tout" || S.lieu === "centre") return S.lieu === "tout" ? milieu(dom.bas.querySelectorAll(".cs-chip")[1]) : milieu(dom.haut.querySelector(".btn"));
+  if (!S.type) return milieu(dom.bas.querySelectorAll(".cs-carte")[etape === "batir" ? 2 : 4]);
+  if (!S.place) { const w = extensions.cibleLibre && extensions.cibleLibre(); return w ? versEcran(w, moteurIles().camera) : null; }
+  return milieu(dom.bas.querySelector(".cs-actions .btn"));
+} : null);
 extensions.construction = { ouvrir: ouvrirConstruction, fermer: fermerConstruction, actif: enConstruction };
 
 // Aller sur le plan entier, une île ou l'île Mère

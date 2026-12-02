@@ -567,7 +567,7 @@ function choixOrdinateur(moi, lui, hasard = 0.12) {
 
 // ---------- Préparation ----------
 let prep = { mode: "bot", equipe: [], niveauAmi: 10 };
-// Lancé par Lia pendant le guide : { tours, eux, faible, uids, nom, titre, texte }
+// Lancé par Yboo pendant le guide : { tours, eux, faible, uids, nom, titre, texte }
 export function combatGuide(ctx, conf) { ctx.aller("combat", { mode: "guide" }); prep.mode = "guide"; prep.guide = conf; lancer(); }
 // Ce qu'affiche la fiche de chaque lieu du continent des mages
 function classeOuvert() { const e = E(); return etapeTuto() === "mage" || (e.dragons.length >= 7 && e.dragons.some((d) => d.niveau >= 5)); }
