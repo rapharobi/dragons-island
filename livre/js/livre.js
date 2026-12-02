@@ -6,6 +6,7 @@ import { E, changer, possede, livreComplet } from "./etat.js";
 import { DONNEES } from "./donnees.js";
 import { DRAGONS, PAR_ID, ELEMENTS, ELEMENTS_FUTURS, STADES, PALIERS, R, TOURS, NIDS, COUVOIR, COUT, recetteNid, SOURCES, NIVEAU_PERCEE, attenteOeuf, armuresDe, xpSuivant, ENERGIE_MAX } from "./regles.js";
 import { GENOMES } from "./genomes.js";
+import "./logos.js";
 import { el, styles, toast, modale, icone, barre } from "./ui.js";
 import { Son, Musique } from "./son.js";
 

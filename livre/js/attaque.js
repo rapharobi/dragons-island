@@ -396,7 +396,7 @@ function majPlateau() {
     const src = PAR_ID[r.d.id];
     l.append(el("button", { class: `at-carte ${i === A.choisi && !r.pose ? "choisi" : ""} ${r.pose ? "pose" : ""}`, style: { "--el": ELEMENTS[src.element].couleur }, disabled: r.pose, onclick: () => { A.choisi = i; Son.clic(); majPlateau(); } },
       stadeEffectif(r.d) >= 1 && habitatDe(r.d.id) !== "fond" ? el("span", { class: "vol" }, "🪽") : null,
-      el("b", {}, src.nom), el("span", {}, `Nv ${r.d.niveau}`), el("span", { style: { color: ELEMENTS[src.element].couleur } }, ELEMENTS[src.element].nom)));
+      el("b", {}, src.nom), el("span", {}, `Nv ${r.d.niveau}`), el("span", { class: `avec-logo ${src.element}`, style: { color: ELEMENTS[src.element].couleur } }, ELEMENTS[src.element].nom)));
   });
   p.append(l);
 }

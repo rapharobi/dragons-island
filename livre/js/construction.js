@@ -199,7 +199,7 @@ function nbBats(elx) { return (E().village ? E().village.batiments : []).filter(
 function peutAmeliorer(b) { return b.niveau < niveauHotel() && assezPour(cout(b.type, b.niveau + 1)); }
 function panneauPlan() {
   const nh = niveauHotel();
-  const chip = (lieu, sous) => el("button", { class: "cs-chip", style: { "--c": COUL[lieu] }, onclick: () => { Son.clic(); aller(lieu); } }, el("b", {}, NOM_ILE[lieu]), el("small", {}, sous));
+  const chip = (lieu, sous) => el("button", { class: "cs-chip", style: { "--c": COUL[lieu] }, onclick: () => { Son.clic(); aller(lieu); } }, el("b", { class: lieu === "centre" ? "" : `avec-logo ${lieu}` }, NOM_ILE[lieu]), el("small", {}, sous));
   dom.bas.append(
     el("p", {}, villageOuvert() ? "Touche une île pour y construire, ou l'île Mère au centre pour l'améliorer." : "Améliore d'abord l'île Mère : au niveau 2, tu pourras bâtir sur tes trois îles."),
     el("div", { class: "cs-chips" },
@@ -260,7 +260,7 @@ function majEtiquettes() {
     for (const lieu of ["centre", "feu", "glace", "eau"]) {
       const e = etiquette("l-" + lieu, "", () => { Son.clic(); aller(lieu); });
       const txt = lieu === "centre" ? `niveau ${niveauHotel()}` : villageOuvert() ? `${nbBats(lieu)} bâtis · ${nbLibres(lieu)} libres` : "";
-      const cle = txt; if (e.dataset.k !== cle) { e.dataset.k = cle; e.style.setProperty("--c", COUL[lieu]); e.innerHTML = ""; e.append(el("b", {}, NOM_ILE[lieu]), txt); }
+      const cle = txt; if (e.dataset.k !== cle) { e.dataset.k = cle; e.style.setProperty("--c", COUL[lieu]); e.innerHTML = ""; e.append(el("b", { class: lieu === "centre" ? "" : `avec-logo ${lieu}` }, NOM_ILE[lieu]), txt); }
       e.classList.toggle("pret", lieu === "centre" && !manqueChantier() && !E().oeufs.couvoir.chantier);
       const p = lieu === "centre" ? new T.Vector3(0, 4, 0) : POS_ILES[lieu].clone().add(new T.Vector3(0, 2, 0));
       poser("l-" + lieu, e, p);

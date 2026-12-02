@@ -7,6 +7,7 @@ import { mat, mesh, bloc } from "./outils3d.js";
 import { E, changer, choisirOeuf, avancement, tempsRestant, eclore, defCouvoir, maintenant, elementComplet, nouveauDragon, demarrerMinuteur, payer, assez, energie, noter, livreComplet, chaufferOeuf, braisesPourFinir, manqueChantier, batimentsManquants, capacite, dureeChantier, finirChantier } from "./etat.js";
 import { PAR_ID, ELEMENTS, COUVOIR, RECETTE_COUVOIR, attenteOeuf, fmtDuree, STADES, CHANTIER_COUVOIR } from "./regles.js";
 import { el, styles, toast, modale, barre, recette, icone } from "./ui.js";
+import { logo } from "./logos.js";
 import { signaler, apresPremierOeuf, enApprentissage, MENTOR, etape as etapeTuto } from "./tuto.js";
 import { revelerIle } from "./iles.js";
 import { blocExpedition } from "./expeditions.js";
@@ -384,7 +385,7 @@ function ecranIntro() {
           fermable: false,
         });
       });
-    }) }, el("b", {}, ELEMENTS[elx].nom), el("span", {}, PAR_ID[starters[elx]].nom), el("small", {}, `Bat ${ELEMENTS[ELEMENTS[elx].bat[0]].nom}`)));
+    }) }, logo(elx, 34), el("b", {}, ELEMENTS[elx].nom), el("span", {}, PAR_ID[starters[elx]].nom), el("small", {}, "Bat ", logo(ELEMENTS[elx].bat[0], 16))));
   }
   ui.append(z);
 }
@@ -546,7 +547,7 @@ function majProgression() {
     const pret = av >= 1;
     unPret = unPret || pret;
     b.append(
-      el("div", { class: "ligne" }, el("span", { style: { color: ELEMENTS[s.oeuf.element].couleur, fontWeight: 600 } }, `Œuf ${s.oeuf.element === "eau" ? "d'" : "de "}${ELEMENTS[s.oeuf.element].nom}`),
+      el("div", { class: "ligne" }, el("span", { class: `avec-logo ${s.oeuf.element}`, style: { color: ELEMENTS[s.oeuf.element].couleur, fontWeight: 600 } }, `Œuf ${s.oeuf.element === "eau" ? "d'" : "de "}${ELEMENTS[s.oeuf.element].nom}`),
         el("span", { class: "num doux" }, pret ? "prêt !" : fmtDuree(tempsRestant(s)))),
       barre(av, 1, ""),
     );
@@ -613,7 +614,7 @@ function rendreChoix() {
       changer(() => choisirOeuf(elx));
       toast(`Œuf ${elx === "eau" ? "d'" : "de "}${ELEMENTS[elx].nom} ajouté au couvoir.`, "bon");
       if (E().oeufs.choix > 0) { mode = "choix"; rendre(); } else retourHub();
-    }) }, el("b", {}, ELEMENTS[elx].nom), el("small", {}, complet ? "Double au hasard" : `${7 - E().dragons.filter((d) => PAR_ID[d.id].element === elx && true).map((d) => d.id).filter((v, i, a) => a.indexOf(v) === i).length} à découvrir`)));
+    }) }, logo(elx, 34), el("b", {}, ELEMENTS[elx].nom), el("small", {}, complet ? "Double au hasard" : `${7 - E().dragons.filter((d) => PAR_ID[d.id].element === elx && true).map((d) => d.id).filter((v, i, a) => a.indexOf(v) === i).length} à découvrir`)));
   }
   z.append(el("button", { class: "plus-tard", onclick: () => retourHub() }, el("b", {}, "Plus tard")));
   ui.append(z);

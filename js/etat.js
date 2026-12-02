@@ -238,6 +238,9 @@ export function mettreAJour() {
     etat.oeufs.dernierJour = jour;
   }
   remplirCouvoir();
+  // Le Livre retient la plus haute apparence obtenue de chaque espèce, et les robes Ultimes
+  const lv = etat.livre; lv.stades = lv.stades || {}; lv.ulVus = lv.ulVus || [];
+  for (const d of etat.dragons) { const s = stadeEffectif(d); if (s > (lv.stades[d.id] ?? -1)) lv.stades[d.id] = s; if (d.ulPossede && !lv.ulVus.includes(d.id)) lv.ulVus.push(d.id); }
 }
 
 // ---------- Énergie ----------

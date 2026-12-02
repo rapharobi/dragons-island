@@ -21,6 +21,7 @@ import { Son, Musique } from "./son.js";
 import { GENOMES } from "./genomes.js";
 import { attacher as attacherPortrait } from "./portraits.js";
 import { astuce } from "./yboo.js";
+import { URI as URI_LOGOS, logo } from "./logos.js";
 import { blocNid, etatNid, soucis, pastillesSoucis } from "./nids.js";
 import { signaler, afficher as afficherTuto } from "./tuto.js";
 
@@ -1131,7 +1132,7 @@ function majEtiquettes() {
       lab.dataset.k = k; lab.innerHTML = "";
       if (malEtre.length) lab.append(el("span", { class: "soucis" }, ...pastillesSoucis(d)));
       lab.className = "etiq" + (evolutionBloquee(d) || attendPercee(d) ? " alerte" : "");
-      lab.append(el("b", {}, `${PAR_ID[d.id].nom} `, el("span", { class: "doux num" }, `Nv ${d.niveau}`)), barre(d.pv, pvMax(d), "pv"),
+      lab.append(el("b", { class: `avec-logo ${PAR_ID[d.id].element}` }, `${PAR_ID[d.id].nom} `, el("span", { class: "doux num" }, `Nv ${d.niveau}`)), barre(d.pv, pvMax(d), "pv"),
         enRecolte ? el("span", { class: "recolte" }, `Récolte… ${Math.ceil(info.recolte.duree - info.recolte.t)} s`) : el("span", { class: "humeur" }, HUMEURS[humeur] || ""),
         ...(enRecolte ? [barre(info.recolte.t, info.recolte.duree, "xp")] : []));
     }
@@ -1304,15 +1305,16 @@ export function ouvrir(ctx, params = {}) {
   if (!D.focus || (D.focus !== "tout" && D.focus !== "centre" && !ileVisible(D.focus))) { const premier = E().dragons[0]; focaliser(premier ? PAR_ID[premier.id].element : "centre"); } else focaliser(D.focus);
   ctx.majHud();
   signaler("ecran", "iles");
+  if (params.uid) setTimeout(() => voirDragon(params.uid), 60);
+  if (params.focus && ileVisible(params.focus)) setTimeout(() => focaliser(params.focus), 60);
   if (params.couvoir && extensions.couvoir && !E().oeufs.couvoir.ruine) setTimeout(() => extensions.couvoir(params.quoi), 0);
 }
-export function fermer() { if (extensions.quitter) extensions.quitter(); finirPlacement(); calqueEtiq = null; ficheUI = null; fermerListe(); etiquettes.clear(); if (D) D.suivi = null; ctxJeu.moteur.definirZone(null); }
+export function fermer() { if (extensions.quitter) extensions.quitter(); finirPlacement(); calqueEtiq = null; ficheUI = null; etiquettes.clear(); if (D) D.suivi = null; ctxJeu.moteur.definirZone(null); }
 
 function majBoutons() {
   const c = document.getElementById("iles-choix");
   if (!c) return;
   c.innerHTML = "";
-  if (E().dragons.length) c.append(el("button", { class: "btn petit mes-dragons", onclick: () => { Son.clic(); ouvrirListe(); } }, `Mes dragons (${E().dragons.length})`));
   for (const b of extensions.boutons) { const x = b(); if (x) c.append(x); }
   c.prepend(miniCarte());
   for (const [id, nom] of []) {
@@ -1338,7 +1340,8 @@ function miniCarte() {
     const p = POS_ILES[elx];
     const g = ajouter("g", { class: `mc-ile ${D.focus === elx && !D.suivi ? "actif" : ""}`, role: "button", tabindex: 0 });
     ajouter("circle", { cx: r + p.x * k, cy: r + p.z * k, r: 15, fill: `var(--${elx})` }, g);
-    const t = ajouter("text", { x: r + p.x * k, y: r + p.z * k + 4, "text-anchor": "middle" }, g); t.textContent = elx === "feu" ? "Feu" : elx === "glace" ? "Glace" : "Eau";
+    const im = ajouter("image", { x: r + p.x * k - 11, y: r + p.z * k - 11, width: 22, height: 22 }, g); im.setAttribute("href", URI_LOGOS[elx]);
+    const ti = ajouter("title", {}, g); ti.textContent = elx === "feu" ? "Île de Feu" : elx === "glace" ? "Île de Glace" : "Île d'Eau";
     g.addEventListener("click", () => aller(elx));
   }
   const gc = ajouter("g", { class: `mc-ile mc-centre ${D.focus === "centre" ? "actif" : ""}`, role: "button", tabindex: 0 });
@@ -1670,11 +1673,10 @@ function basculerComparer(d) {
   else l.push(d.uid);
   Son.clic();
 }
-function ouvrirListe() {
-  fermerListe();
-  document.body.classList.add("hud-ligne");
-  if (ctxJeu.majHauteurHud) ctxJeu.majHauteurHud();
-  const p = el("section", { class: "liste-dragons panneau", id: "liste-dragons" });
+let refaireListe = null;
+// Toute la couvée (recherche, filtres, tri, équipe, comparaison) : une page du Livre
+export function listeCouvee(quandDragon) {
+  const p = el("section", { class: "liste-couvee", id: "liste-dragons" });
   const corps = el("div", { class: "ld-corps" });
   const onglets = el("div", { class: "ld-onglets" });
   const outils = el("div", { class: "ld-haut" });
@@ -1694,11 +1696,11 @@ function ouvrirListe() {
       filtres.append(el("button", { class: `btn petit ${vueListe.filtre === k ? "actif" : ""}`, onclick: () => { vueListe.filtre = k; majFiltres(); remplir(); } }, n));
   };
   const ligne = (d) => {
-    const s = PAR_ID[d.id], v = D.dragons.get(d.uid);
+    const s = PAR_ID[d.id], v = D && D.dragons.get(d.uid);
     const humeur = !v ? "" : v.ko ? "K.O." : HUMEURS[v.etat] || "";
     const dansEq = equipeActuelle().includes(d.uid), cmp = vueListe.comparer.includes(d.uid);
     const stop = (f) => (e) => { e.stopPropagation(); f(); tout(); };
-    return el("div", { class: `ld-ligne ${s.element}`, role: "button", onclick: () => { Son.clic(); fermerListe(); voirDragon(d.uid); } },
+    return el("div", { class: `ld-ligne ${s.element}`, role: "button", onclick: () => { Son.clic(); quandDragon(d); } },
       vignette(d),
       el("span", { class: "ld-nom" }, el("b", {}, s.nom, d.ul ? el("span", { class: "ld-ul" }, " UL") : null), el("small", {}, `${nomStade(stadeEffectif(d))} · ${humeur}`),
         el("span", { class: "ld-mini" }, barre(d.pv, pvMax(d), "pv"), el("span", { class: "num" }, `Nv ${d.niveau}`))),
@@ -1733,7 +1735,7 @@ function ouvrirListe() {
           : el("div", { class: "ld-case vide" }, el("span", {}, "+")));
       }
       corps.append(el("p", { class: "doux ld-aide" }, "Ton équipe de combat : touche « + Équipe » sur un dragon pour l'ajouter, ou touche une case pour le retirer. Elle sert pour les duels et les défis."), cases,
-        el("button", { class: "btn principal petit", style: { justifySelf: "start" }, onclick: () => { fermerListe(); ctxJeu.aller("combat"); } }, icone("combat"), "Aller au combat"));
+        el("button", { class: "btn principal petit", style: { justifySelf: "start" }, onclick: () => { window.__jeu.aller("combat"); } }, icone("combat"), "Aller au combat"));
       for (const d of filtrer()) corps.append(ligne(d));
       return;
     }
@@ -1750,11 +1752,10 @@ function ouvrirListe() {
   };
   const tout = () => { majOnglets(); remplir(); };
   outils.append(champ, el("div", { class: "ld-outils" }, filtres, tris));
-  p.append(el("header", {}, el("div", {}, el("div", { class: "etiquette" }, `${E().dragons.length} dragons`), el("h3", {}, "Mes dragons")),
-    el("button", { class: "fermer-fiche", "aria-label": "Fermer", onclick: () => fermerListe(), html: icone("fermer").innerHTML })),
-    onglets, outils, corps);
-  racineUI.append(p);
+  p.append(onglets, outils, corps);
+  refaireListe = tout;
   majFiltres(); tout();
+  return p;
 }
 // Comparaison de 2 ou 3 dragons : le meilleur de chaque ligne est mis en valeur
 function tableComparaison(l) {
@@ -1779,10 +1780,9 @@ function tableComparaison(l) {
   g.append(el("span", { class: "ld-cmp-nom" }, "Bat / craint"));
   for (const d of l) { const elx = PAR_ID[d.id].element; const bat = ELEMENTS[elx].bat[0]; const craint = Object.keys(ELEMENTS).find((k) => ELEMENTS[k].bat.includes(elx)); g.append(el("span", { class: "ld-cmp-val" }, `${ELEMENTS[bat].nom} / ${ELEMENTS[craint].nom}`)); }
   g.append(el("span"));
-  for (const d of l) g.append(el("button", { class: "btn petit", onclick: () => { basculerComparer(d); const x = document.getElementById("liste-dragons"); if (x) { ouvrirListe(); } } }, "Retirer"));
+  for (const d of l) g.append(el("button", { class: "btn petit", onclick: () => { basculerComparer(d); if (refaireListe) refaireListe(); } }, "Retirer"));
   return g;
 }
-function fermerListe() { const l = document.getElementById("liste-dragons"); if (l) l.remove(); document.body.classList.remove("hud-ligne"); if (ctxJeu && ctxJeu.majHauteurHud) ctxJeu.majHauteurHud(); }
 function flechesFiche(d) {
   const g = el("button", { class: "fleche-fiche g", "aria-label": "Dragon précédent", onclick: () => voisinDragon(d, -1) }, "‹");
   const dr = el("button", { class: "fleche-fiche d", "aria-label": "Dragon suivant", onclick: () => voisinDragon(d, 1) }, "›");
@@ -1819,7 +1819,7 @@ function ficheDragon(d) {
   const car = caractere(d);
   f.append(
     enTete(src.nom, el("span", { class: "pil " + src.element }, ELEMENTS[src.element].nom), el("span", { class: "pil" }, nomStade(st)), d.ul ? el("span", { class: "pil ul" }, "UL") : null, el("span", { class: "doux" }, src.titre)),
-    el("div", { class: "fiche-rang" }, el("button", { class: "btn petit", onclick: () => { Son.clic(); ouvrirListe(); } }, `Mes dragons · ${rang}/${tous.length}`), el("span", { class: "doux" }, `${car.nom} · lien ${d.lien || 0}/100`)),
+    el("div", { class: "fiche-rang" }, el("button", { class: "btn petit", onclick: () => { Son.clic(); ctxJeu.aller("livre", { id: d.id, uid: d.uid, retour: { uid: d.uid } }); } }, "📖 Sa page du Livre"), el("span", { class: "doux" }, `${rang}/${tous.length} · ${car.nom} · lien ${d.lien || 0}`)),
     el("div", { class: "ligne" }, el("span", { class: "etiquette" }, "PV"), barre(d.pv, max, "pv"), el("span", { class: "num" }, `${d.pv}/${max}`)),
     el("div", { class: "ligne" }, el("span", { class: "etiquette" }, `Nv ${d.niveau}`), barre(d.xp, xpS || 1, "xp"), el("span", { class: "num doux" }, xpS ? `${Math.floor(d.xp)}/${xpS} XP${d.xpReserve ? ` (+${Math.floor(d.xpReserve)})` : ""}` : "max")),
   );

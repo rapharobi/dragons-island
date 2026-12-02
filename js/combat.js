@@ -7,6 +7,7 @@ import { E, changer, depenserEnergie, energie, gagnerXp, maintenant, noter, rati
 import { DRAGONS, PAR_ID, ELEMENTS, TOURS, COUT, degats, tirerAlea, domine, postures, pvMax, stadeEffectif, stadeDuNiveau, xpCombat, ESPERANCE, nomStade, armuresDe, habitatDe, fmtDuree } from "./regles.js";
 import { preparer, ouvrirSalon, nouveauCode, codeValide, identifiant, modeReseau, lienInvitation, VERSION_RESEAU, aleaGraine } from "./reseau.js";
 import { el, styles, toast, modale, fermerModale, barre, icone, couleurElement, bientot } from "./ui.js";
+import { logo, relations, textureLogo } from "./logos.js";
 import { signaler, etape as etapeTuto, afficher as afficherTuto, cacherBulle } from "./tuto.js";
 import { Son, Musique } from "./son.js";
 import { adversaire, resultat as resultatLigue, blocLigue, bonusNiveau, nomRang, difficulte } from "./ligues.js";
@@ -56,7 +57,21 @@ styles("combat", `
 .carte-dr .num { font-size: 11px; }
 .cb-haut { position: fixed; z-index: 15; top: calc(var(--haut) + 10px); left: var(--bord-g); right: var(--bord-d); display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: start; pointer-events: none; }
 .cb-haut > * { pointer-events: auto; }
-.score { padding: 10px 14px; display: grid; gap: 4px; min-width: 0; }
+.cb-tag { position: fixed; z-index: 13; transform: translate(-50%, -100%); pointer-events: none; display: grid; grid-template-columns: auto auto auto; gap: 1px 5px; align-items: center; padding: 3px 8px 5px; border-radius: 10px; background: rgba(13,14,19,.8); border: 1.5px solid #ffd27a; white-space: nowrap; font-size: 11px; }
+.cb-tag b { font-family: var(--titre); font-size: 12.5px; } .cb-tag .barre { grid-column: 1 / -1; height: 5px; } .cb-tag .num { color: var(--doux); font-family: var(--mono); font-size: 10px; }
+.cb-tag.eux { border-color: #ff6b6b; }
+.cb-tag::after { content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #ffd27a; border-bottom: 0; } .cb-tag.eux::after { border-top-color: #ff6b6b; }
+.score { padding: 8px 10px; display: grid; gap: 4px; min-width: 0; }
+.score.nous { border-color: rgba(255,210,122,.45); } .score.eux { border-color: rgba(255,107,107,.45); }
+.score .actif { display: flex; gap: 6px; align-items: center; min-width: 0; } .score .actif b { font-family: var(--titre); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.score.droite .actif { flex-direction: row-reverse; }
+.score .degats { font: 700 12px var(--mono); color: var(--ambre); } .score.droite .degats { color: #ff9a8a; }
+.score .secret { color: var(--doux); font-size: 11px; font-style: italic; }
+.eq-logos { display: flex; gap: 3px; flex-wrap: wrap; } .score.droite .eq-logos { justify-content: flex-end; }
+.eq-logos .m { position: relative; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.05); border: 1px solid transparent; }
+.eq-logos .m i { position: absolute; left: 2px; right: 2px; bottom: 1px; height: 2px; border-radius: 1px; background: rgba(255,255,255,.12); overflow: hidden; } .eq-logos .m i u { display: block; height: 100%; background: var(--bon); }
+.eq-logos .m.ici { border-color: #ffd27a; background: rgba(255,210,122,.2); transform: scale(1.18); } .score.droite .eq-logos .m.ici { border-color: #ff6b6b; background: rgba(255,107,107,.2); }
+.eq-logos .m.ko { opacity: .28; filter: grayscale(1); }
 .score .nom { font-family: var(--titre); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .score .tot { font-family: var(--mono); font-size: 28px; line-height: 1; }
 .score.droite { text-align: right; }
@@ -72,7 +87,7 @@ styles("combat", `
 .cb-modes button { flex: 1; max-width: 130px; padding: 5px 8px; border-radius: 999px; border: 1px solid var(--trait-fort); background: rgba(255,255,255,.04); color: var(--doux); font-size: 12px; font-weight: 600; }
 .cb-modes button.actif { background: var(--ambre); color: #1a1208; border-color: var(--ambre); }
 .cb-auto { justify-items: center; }
-.cb-stop-auto { position: fixed; z-index: 17; right: var(--bord-d); top: calc(var(--haut) + 92px); padding: 8px 13px; border-radius: 999px; border: 1px solid var(--trait-fort); background: rgba(13,14,19,.86); color: var(--doux); font-size: 12px; font-weight: 700; }
+.cb-stop-auto { position: fixed; z-index: 17; left: 50%; transform: translateX(-50%); top: calc(var(--haut) + 92px); padding: 6px 10px; border-radius: 999px; border: 1px solid var(--trait-fort); background: rgba(13,14,19,.86); color: var(--doux); font-size: 12px; font-weight: 700; }
 .cb-stop-auto.actif { border-color: #ff8a6a; color: #ffd0c0; background: rgba(120,30,20,.86); box-shadow: 0 0 14px rgba(255,110,80,.35); }
 .points-auto { display: flex; gap: 6px; } .points-auto i { width: 8px; height: 8px; border-radius: 50%; background: var(--ambre); animation: pulse-auto 1s infinite; } .points-auto i:nth-child(2) { animation-delay: .2s; } .points-auto i:nth-child(3) { animation-delay: .4s; }
 @keyframes pulse-auto { 50% { opacity: .2; transform: scale(.6); } }
@@ -227,6 +242,7 @@ function construireArene() {
       majSignatures(dt);
       const dg = D.decors[D.decorActuel]; if (dg && dg.userData.anim) dg.userData.anim(D.t);
       majEffets(dt);
+      majEtiquettesCombat();
     },
   };
 }
@@ -296,7 +312,43 @@ function placerDragon(cote, membre, entree = true) {
   if (entree) anim.jouer("entree");
   if (membre.pv <= 0) anim.jouer("ko");
   if (vol && membre.pv > 0) support.position.y = 3;
-  D.cotes[cote] = { membre, rig, anim, support, ech, vol, plonge: null, ph: Math.random() * 6 };
+  D.cotes[cote] = { membre, rig, anim, support, ech, vol, plonge: null, ph: Math.random() * 6, haut: rig.taille.y * ech };
+  marquer(cote, membre.element);
+  const h = ui && ui.querySelector(".cb-haut"); if (h && C) h.replaceWith(rendreHaut());
+}
+// Sous le dragon de chaque camp : un cercle à sa couleur (doré chez toi, rouge en face) et le logo de son élément
+function marquer(cote, element) {
+  D.marques2 = D.marques2 || [null, null];
+  const ancien = D.marques2[cote];
+  if (ancien) D.scene.remove(ancien);
+  const g = new T.Group(), c = cote === 0 ? 0xffd27a : 0xff5a5a;
+  const disque = new T.Mesh(new T.PlaneGeometry(1.7, 1.7), new T.MeshBasicMaterial({ map: textureLogo(element), transparent: true, opacity: 0.75, depthWrite: false }));
+  disque.rotation.x = -Math.PI / 2; disque.rotation.z = cote === 0 ? 0 : Math.PI; g.add(disque);
+  const anneau = new T.Mesh(new T.RingGeometry(1.2, 1.29, 44), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, side: T.DoubleSide })); anneau.rotation.x = -Math.PI / 2; g.add(anneau);
+  const anneau2 = new T.Mesh(new T.RingGeometry(1.36, 1.4, 6), new T.MeshBasicMaterial({ color: ELEMENTS[element].couleur, transparent: true, opacity: 0.8, depthWrite: false, side: T.DoubleSide })); anneau2.rotation.x = -Math.PI / 2; g.add(anneau2);
+  g.position.set(0, 0.035, cote === 0 ? 2.3 : -2.3); g.renderOrder = 2;
+  g.userData = { anneau, anneau2, disque };
+  D.scene.add(g); D.marques2[cote] = g;
+}
+// Étiquette au-dessus de chaque dragon : logo, nom, vie
+function majEtiquettesCombat() {
+  const marques = D.marques2 || [];
+  marques.forEach((g, i) => { if (!g) return; const k = 1 + Math.sin(D.t * 3 + i) * 0.04; g.userData.anneau.scale.setScalar(k); g.userData.anneau2.rotation.z = D.t * (i ? -0.8 : 0.8); g.visible = !!(C && ui && ui.querySelector(".cb-haut")); });
+  const calque = ui && ui.querySelector(".cb-haut") ? ui : null;
+  for (let i = 0; i < 2; i++) {
+    let e = document.getElementById("cb-tag" + i);
+    const c = D.cotes[i];
+    if (!calque || !C || C.fini || !c || ctxJeu.moteur.decor !== D) { if (e) e.remove(); continue; }
+    if (!e) { e = el("div", { id: "cb-tag" + i, class: "cb-tag " + (i ? "eux" : "nous") }); document.body.append(e); e.dataset.k = ""; }
+    const m = c.membre, k = `${m.nom}|${m.niveau}|${Math.round(m.pv)}`;
+    if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = ""; e.append(logo(m.element, 18), el("b", {}, m.nom), el("span", { class: "num" }, `Nv ${m.niveau}`), barre(Math.max(0, m.pv), m.pvMax, "pv")); }
+    const p = versEcran(c.support.position.clone().add(new T.Vector3(0, (c.haut || 1.6) + 0.55, 0)), D.camera);
+    const bas = ui.querySelector(".cb-bas, .fiche-coup"), limite = bas ? bas.getBoundingClientRect().top - 4 : window.innerHeight;
+    const hautMin = ui.querySelector(".cb-haut").getBoundingClientRect().bottom + 32;
+    e.hidden = !p.devant || p.y > limite;
+    const demi = e.offsetWidth / 2 + 4;
+    e.style.left = Math.round(Math.max(demi, Math.min(window.innerWidth - demi, p.x))) + "px"; e.style.top = Math.round(Math.max(hautMin, p.y)) + "px";
+  }
 }
 // Hauteur de vol d'un dragon ailé (il retombe au sol s'il est K.O.)
 function majVol(c, dt) {
@@ -674,6 +726,7 @@ export function ouvrir(ctx, params = {}) {
   if (rejoindre && (!L || L.code !== params.rejoindre)) rejoindreLigne(params.rejoindre);
 }
 export function fermer() {
+  for (const i of [0, 1]) document.getElementById("cb-tag" + i)?.remove();
   ctxJeu.moteur.definirZone(null);
   if (C && !C.fini) abandonner(true);
   quitterLigne();
@@ -788,7 +841,7 @@ function especeTour(elx, deja) {
   return liste[Math.floor(Math.random() * liste.length)];
 }
 function slotOeuf(titre, valeur, choisir) {
-  return el("div", { class: "tour-slot" }, el("span", {}, titre), ...EL3.map((x) => el("button", { class: valeur === x ? "actif" : "", style: `--el: ${ELEMENTS[x].couleur}`, onclick: () => { Son.clic(); choisir(x); rendrePrep(); } }, el("i"), NOMS_EL[x])));
+  return el("div", { class: "tour-slot" }, el("span", {}, titre), ...EL3.map((x) => el("button", { class: valeur === x ? "actif" : "", style: `--el: ${ELEMENTS[x].couleur}`, onclick: () => { Son.clic(); choisir(x); rendrePrep(); } }, logo(x, 24), NOMS_EL[x])));
 }
 function carteTour(x, extra = {}) {
   const s = PAR_ID[x.id];
@@ -1183,9 +1236,9 @@ function lancer() {
 
 // ---------- Déroulement d'un tour ----------
 const etroit = () => window.innerWidth / window.innerHeight < 0.8;
-function viserArene() { D.orbite.viser(new T.Vector3(0, 0.5, -0.5), etroit() ? 12.5 : 8.6, 0.5, 1.0); }
+function viserArene() { D.orbite.viser(new T.Vector3(0, 0.5, -0.5), etroit() ? 12.5 : 8.6, etroit() ? 0.24 : 0.5, 1.0); }
 // Pendant une attaque, la caméra se place derrière l'attaquant
-function viserPhase(k) { const haut = D.cotes.some((c) => c && c.vol) ? 1.2 : 0.6; D.orbite.viser(new T.Vector3(0, haut, k === 0 ? -0.7 : 0.7), etroit() ? 12 : 8.4, k === 0 ? 0.6 : Math.PI - 0.6, 1.02); }
+function viserPhase(k) { const haut = D.cotes.some((c) => c && c.vol) ? 1.2 : 0.6; D.orbite.viser(new T.Vector3(0, haut, k === 0 ? -0.7 : 0.7), etroit() ? 12 : 8.4, k === 0 ? (etroit() ? 0.3 : 0.6) : Math.PI - (etroit() ? 0.3 : 0.6), 1.02); }
 let chronoInt = null;
 function debutTour() {
   if (!C || C.fini) return;
@@ -1205,11 +1258,18 @@ function rendreHaut() {
   // Le bouton d'arrêt de l'auto suit l'affichage du haut : il est donc là à tout moment du combat
   setTimeout(() => { if (!C || C.fini || !ui) { ui && ui.querySelector(".cb-stop-auto")?.remove(); return; } const x = ui.querySelector(".cb-stop-auto"); if (x) x.remove(); if (modeChoix() === "auto" || !ui.querySelector(".cb-bas")) ui.append(boutonAuto()); }, 0);
   const h = el("div", { class: "cb-haut" });
-  const cote = (i) => el("div", { class: "score panneau" + (i ? " droite" : "") },
-    el("div", { class: "nom" }, C.noms[i]),
-    el("div", { class: "tot" }, Math.round(C.totaux[i])),
-    el("div", { class: "points-eq" }, C.equipes[i].map((m) => el("i", { class: (m.pv <= 0 ? "ko " : "") + m.element, title: `${m.nom} ${Math.max(0, Math.round(m.pv))}/${m.pvMax}`, style: { background: ELEMENTS[m.element].couleur, opacity: m.pv <= 0 ? 0.2 : 0.35 + 0.65 * (m.pv / m.pvMax) } }))),
-  );
+  // Pendant le choix, on voit le dragon que tu as sélectionné ; celui d'en face reste secret jusqu'au coup
+  const enChoix = !!(C.choix && !C.choix[0] && C.mode !== "ami");
+  const cote = (i) => {
+    const actif = D && D.cotes[i] && C.equipes[i].includes(D.cotes[i].membre) ? D.cotes[i].membre : null;
+    return el("div", { class: "score panneau " + (i ? "droite eux" : "nous") },
+      el("div", { class: "nom" }, C.noms[i]),
+      actif ? el("div", { class: "actif" }, logo(actif.element, 22), el("b", {}, actif.nom)) : null,
+      actif ? barre(Math.max(0, actif.pv), actif.pvMax, "pv") : null,
+      i === 1 && enChoix ? el("div", { class: "secret" }, "prépare son coup…") : null,
+      el("div", { class: "degats" }, `${Math.round(C.totaux[i])} dégâts`),
+      el("div", { class: "eq-logos" }, C.equipes[i].map((m) => el("span", { class: `m ${m.pv <= 0 ? "ko" : ""} ${m === actif ? "ici" : ""}`, title: `${m.nom} ${Math.max(0, Math.round(m.pv))}/${m.pvMax}` }, logo(m.element, 14), el("i", {}, el("u", { style: { width: `${Math.max(0, Math.min(100, (m.pv / m.pvMax) * 100))}%` } }))))));
+  };
   h.append(cote(0), el("div", { class: "tour panneau" }, el("span", { class: "etiquette" }, "Tour"), el("b", {}, `${Math.min(C.tour, C.tours || TOURS)} / ${C.tours || TOURS}`), el("span", { class: "chrono", id: "chrono" }, "")), cote(1));
   return h;
 }
@@ -1231,7 +1291,7 @@ function boutonAuto() {
     // En plein choix : on affiche tout de suite le bon panneau ; pendant une attaque, ce sera au prochain tour
     if (ui.querySelector(".cb-bas") && !C.choix[0]) rendreChoix(0);
     else { const x = ui.querySelector(".cb-stop-auto"); if (x) x.replaceWith(boutonAuto()); if (!auto) ui.querySelector(".fiche-coup")?._suite?.(); }
-  } }, auto ? "■ Arrêter l'auto" : "▶ Auto");
+  } }, auto ? "■ Stop auto" : "▶ Auto");
   return b;
 }
 // Auto : l'ordinateur choisit le meilleur coup pour toi
@@ -1268,7 +1328,7 @@ function choixSemi(joueur) {
   for (const k of Object.keys(cols)) cols[k].sort((a, b) => cle(b.p) - cle(a.p));
   const lignes = Math.max(1, ...Object.values(cols).map((l) => l.length));
   const tab = el("div", { class: "cb-tableau" });
-  for (const elx of ["feu", "glace", "eau"]) tab.append(el("div", { class: `cb-tete ${elx}` }, ELEMENTS[elx].nom, el("small", {}, ` bat ${ELEMENTS[ELEMENTS[elx].bat[0]].nom}`)));
+  for (const elx of ["feu", "glace", "eau"]) tab.append(el("div", { class: `cb-tete ${elx}` }, ELEMENTS[elx].nom, el("small", {}, " bat ", logo(ELEMENTS[elx].bat[0], 13))));
   for (let r = 0; r < lignes; r++) for (const elx of ["feu", "glace", "eau"]) {
     const o = cols[elx][r];
     if (!o) { tab.append(el("div", { class: "cb-case vide" })); continue; }
@@ -1283,7 +1343,7 @@ function choixSemi(joueur) {
     } },
       el("b", {}, o.p.nom), el("span", { class: "qui" }, `${o.m.nom} · Nv ${o.m.niveau}`),
       el("div", { class: "stats" }, el("span", {}, "⚔ ", o.p.atk), el("span", {}, "🛡 ", o.p.def)),
-      el("small", {}, `Bonus +${Math.round(o.p.bonus * 100)} % contre ${ELEMENTS[ELEMENTS[o.m.element].bat[0]].nom}`), el("small", {}, `Faiblesse : +${Math.round(o.p.faib * 100)} % pris du ${ELEMENTS[battu].nom}`),
+      el("small", {}, "contre ", logo(ELEMENTS[o.m.element].bat[0], 12), ` +${Math.round(o.p.bonus * 100)} % · par `, logo(battu, 12), ` +${Math.round(o.p.faib * 100)} %`),
       el("small", { class: "st" }, `${NOMS_STYLE[styleAttaque(o.p)]} · ${NOMS_DEFENSE[styleDefense(o.p)]}`)));
   }
   bas.append(tab);
@@ -1326,7 +1386,6 @@ function rendreChoix(joueur) {
   for (const elx of ["feu", "glace", "eau"]) {
     const vivants = equipe.filter((m) => m.element === elx && m.pv > 0);
     const tous = equipe.filter((m) => m.element === elx);
-    const craint = Object.keys(ELEMENTS).find((x) => domine(x, elx));
     ligneEl.append(el("button", { class: `el-btn ${elx} ${sel.el === elx ? "choisi" : ""}`, disabled: !vivants.length, onclick: () => {
       Son.clic();
       const m = vivants[0];
@@ -1336,8 +1395,8 @@ function rendreChoix(joueur) {
       rendreChoix(joueur);
     } },
       el("b", {}, ELEMENTS[elx].nom),
-      el("small", {}, tous.length ? `${vivants.length} dragon${vivants.length > 1 ? "s" : ""} en forme` : "aucun dragon"),
-      el("small", {}, `bat ${ELEMENTS[ELEMENTS[elx].bat[0]].nom} · craint ${ELEMENTS[craint].nom}`)));
+      el("small", {}, tous.length ? `${vivants.length} prêt${vivants.length > 1 ? "s" : ""}` : "aucun"),
+      relations(elx)));
   }
   bas.append(ligneEl);
   const rang = el("div", { class: "rangee" });
@@ -1356,7 +1415,7 @@ function rendreChoix(joueur) {
       el("b", {}, p.nom),
       el("span", { class: "style" }, `${NOMS_STYLE[styleAttaque(p)]} · ${NOMS_DEFENSE[styleDefense(p)]}`),
       el("div", { class: "stats" }, el("span", { title: "Attaque" }, icone("epee"), p.atk), el("span", { title: "Défense" }, icone("bouclier"), p.def)),
-      el("div", { class: "el" }, `Contre ${ELEMENTS[ELEMENTS[m.element].bat[0]].nom} : +${Math.round(p.bonus * 100)} %`, el("br"), `Frappé par ${ELEMENTS[battu].nom} : +${Math.round(p.faib * 100)} %`)));
+      el("div", { class: "el" }, "Contre ", logo(ELEMENTS[m.element].bat[0], 14), ` +${Math.round(p.bonus * 100)} %`, el("br"), "Frappé par ", logo(battu, 14), ` +${Math.round(p.faib * 100)} %`)));
   });
   bas.append(rp);
   bas.append(el("div", { class: "valider" },
@@ -1491,7 +1550,7 @@ async function reveler() {
   const jeton = C;
   placerDragon(0, a.m);
   placerDragon(1, b.m);
-  const annonce = el("div", { class: "annonce" }, el("span", { style: { color: ELEMENTS[a.m.element].couleur } }, a.p.nom), el("span", { class: "doux", style: { fontSize: "0.5em", display: "block" } }, "contre"), el("span", { style: { color: ELEMENTS[b.m.element].couleur } }, b.p.nom));
+  const annonce = el("div", { class: "annonce" }, el("span", { style: { color: ELEMENTS[a.m.element].couleur } }, logo(a.m.element, 44), " ", a.p.nom), el("span", { class: "doux", style: { fontSize: "0.5em", display: "block" } }, "contre"), el("span", { style: { color: ELEMENTS[b.m.element].couleur } }, b.p.nom, " ", logo(b.m.element, 44)));
   ui.append(annonce);
   // Les deux coups sont tirés en même temps (les dégâts comptent même si l'un tombe K.O.)
   // En ligne, le hasard vient d'une graine commune : les deux téléphones tirent exactement les mêmes dégâts
@@ -1521,14 +1580,14 @@ function ficheCoup(k, sa, sd) {
   const v = D.vitesse;
   const bouton = el("button", { class: "btn petit", onclick: () => { D.vitesse = D.vitesse === 1 ? 2 : 1; changer((s) => { s.reglages.vitesseCombat = D.vitesse; }); bouton.textContent = `Vitesse × ${D.vitesse}`; } }, `Vitesse × ${v}`);
   const auto = C.mode === "ligne" ? null : el("label", { class: "fc-auto" }, el("input", { type: "checkbox", checked: !!E().reglages.combatAuto, onchange: (ev) => { changer((s) => { s.reglages.combatAuto = ev.target.checked; }); if (ev.target.checked && f._suite) f._suite(); } }), "Enchaîner");
-  const cote = (m, p, tag, val, ic, droite) => el("div", { class: "fc-cote" + (droite ? " droite" : ""), style: { "--el": ELEMENTS[m.element].couleur } },
+  const cote = (m, p, tag, val, ic, droite) => el("div", { class: `fc-cote ${m.element}` + (droite ? " droite" : ""), style: { "--el": ELEMENTS[m.element].couleur } },
     el("span", { class: "tag" }, tag), el("span", { class: "nm" }, m.nom), el("span", { class: "ps" }, p.nom),
     el("span", { class: "val" }, icone(ic), val));
-  const ligne = (i, txt, petit, val, cls = "") => el("div", { class: "fc-ligne " + cls, style: { animationDelay: `${(0.25 + i * 0.35) / v}s` } }, el("span", {}, txt, petit ? el("small", {}, " " + petit) : null), el("span", {}, val));
+  const ligne = (i, txt, petit, val, cls = "") => el("div", { class: "fc-ligne " + cls, style: { animationDelay: `${(0.25 + i * 0.35) / v}s` } }, el("span", {}, ...(Array.isArray(txt) ? txt : [txt]), petit ? el("small", {}, " " + petit) : null), el("span", {}, val));
   const eA = ELEMENTS[att.m.element].nom, eD = ELEMENTS[def.m.element].nom;
   const lElem = cp.dom
-    ? ligne(1, `${eA} bat ${eD}`, `(+${Math.round(att.p.bonus * 100)} % posture, +${Math.round(def.p.faib * 100)} % faiblesse)`, `× ${nombre(cp.mult)}`, "bon")
-    : cp.faible ? ligne(1, `${eA} craint ${eD}`, "(peu efficace)", `× ${nombre(cp.mult)}`, "mal")
+    ? ligne(1, [logo(att.m.element, 16), ` ${eA} bat `, logo(def.m.element, 16), ` ${eD}`], `(+${Math.round(att.p.bonus * 100)} % posture, +${Math.round(def.p.faib * 100)} % faiblesse)`, `× ${nombre(cp.mult)}`, "bon")
+    : cp.faible ? ligne(1, [logo(att.m.element, 16), ` ${eA} craint `, logo(def.m.element, 16), ` ${eD}`], "(peu efficace)", `× ${nombre(cp.mult)}`, "mal")
       : ligne(1, "Même élément", "", "× 1");
   const valeur = el("b", {}, "…");
   const total = el("div", { class: "fc-total" }, el("span", {}, "Dégâts"), valeur);

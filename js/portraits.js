@@ -7,6 +7,8 @@ import { stadeEffectif } from "./regles.js";
 
 const T = window.THREE;
 let R = null, scene = null, camera = null, support = null;
+const TL = 420, TH = 300; // taille de la toile cachée
+const vitrines = new Map(); // canvas → grande image interactive d'un dragon
 const portraits = new Map(); // canvas → { d, rig, anim, cle, phase }
 let boucle = null, avant = 0;
 
@@ -17,7 +19,7 @@ function preparer() {
     R = new T.WebGLRenderer({ canvas: c, alpha: true, antialias: true, preserveDrawingBuffer: true });
   } catch (e) { R = null; return false; }
   R.setPixelRatio(1);
-  R.setSize(160, 160, false);
+  R.setSize(TL, TH, false); R.setScissorTest(true);
   R.setClearColor(0x000000, 0);
   scene = new T.Scene();
   scene.add(new T.HemisphereLight(0xdfe8ff, 0x3a2a30, 0.9));
@@ -41,7 +43,8 @@ function tourner(t) {
   boucle = null;
   // On oublie les vignettes qui ne sont plus à l'écran
   for (const c of portraits.keys()) if (!c.isConnected) portraits.delete(c);
-  if (!portraits.size) return;
+  for (const [c, v] of vitrines) { if (c.isConnected) v.vu = true; else if (v.vu || (v.age = (v.age || 0) + 1) > 240) vitrines.delete(c); }
+  if (!portraits.size && !vitrines.size) return;
   const dt = Math.min(0.1, (t - avant) / 1000); avant = t;
   for (const [c, p] of portraits) {
     const st = stadeEffectif(p.d);
@@ -67,12 +70,51 @@ function tourner(t) {
     support.rotation.y = -0.6 + Math.sin(p.phase * 0.5) * 0.55;
     camera.position.set(0, p.vue.y + p.vue.dist * 0.32, p.vue.dist);
     camera.lookAt(0, p.vue.y, 0);
-    R.render(scene, camera);
-    const g = c.getContext("2d");
-    g.clearRect(0, 0, c.width, c.height);
-    g.drawImage(R.domElement, 0, 0, c.width, c.height);
+    dessiner(c, 160, 160);
   }
+  for (const [c, v] of vitrines) dessinerVitrine(c, v, dt);
   boucle = requestAnimationFrame(tourner);
+}
+// Dessine la scène dans un coin de la toile, puis recopie ce coin dans le dessin demandé
+function dessiner(c, l, h) {
+  R.setViewport(0, 0, l, h); R.setScissor(0, 0, l, h); R.clear();
+  camera.aspect = l / h; camera.updateProjectionMatrix();
+  R.render(scene, camera);
+  const g = c.getContext("2d");
+  g.clearRect(0, 0, c.width, c.height);
+  g.drawImage(R.domElement, 0, TH - h, l, h, 0, 0, c.width, c.height);
+}
+// ---------- Vitrine : un dragon vivant qu'on fait tourner au doigt (le Livre) ----------
+export function vitrine(canvas, opts) {
+  const v = { ...opts, rot: -0.55, auto: 0.3, anim: null, rig: null };
+  if (!preparer()) return v;
+  canvas.width = opts.l; canvas.height = opts.h;
+  v.rig = construireDragon(opts.id, opts.stade, { ul: opts.ul });
+  v.anim = new Animateur(v.rig);
+  const h = v.rig.taille.y, l = Math.max(v.rig.taille.x, v.rig.taille.z);
+  v.vue = { y: h * 0.44, dist: Math.max(h * 1.5, l * (opts.fixe ? 1.05 : 1.12)) + 0.2 };
+  let x0 = null;
+  if (!opts.fixe) {
+    canvas.style.touchAction = "none";
+    canvas.addEventListener("pointerdown", (e) => { x0 = e.clientX; v.auto = 0; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* */ } e.stopPropagation(); });
+    canvas.addEventListener("pointermove", (e) => { if (x0 === null) return; v.rot += (e.clientX - x0) * 0.012; x0 = e.clientX; });
+    const fin = () => { x0 = null; setTimeout(() => { v.auto = 0.3; }, 2500); };
+    canvas.addEventListener("pointerup", fin); canvas.addEventListener("pointercancel", fin);
+  }
+  vitrines.set(canvas, v);
+  if (!boucle) { avant = performance.now(); boucle = requestAnimationFrame(tourner); }
+  return v;
+}
+function dessinerVitrine(c, v, dt) {
+  if (v.fixe && v.fait) return;
+  v.anim.update(v.fixe ? 0.3 : dt);
+  v.rot += v.auto * dt;
+  while (support.children.length) support.remove(support.children[0]);
+  support.add(v.rig.racine); support.rotation.y = v.rot;
+  camera.position.set(0, v.vue.y + v.vue.dist * 0.28, v.vue.dist); camera.lookAt(0, v.vue.y, 0);
+  const l = Math.min(TL, v.l), h = Math.min(TH, v.h);
+  dessiner(c, l, h);
+  v.fait = true;
 }
 
 // Photo d'un objet 3D (un bâtiment, par exemple) dans un petit dessin fixe
@@ -83,13 +125,10 @@ export function photo(canvas, objet, distance = 4, hauteur = 1.5) {
   while (support.children.length) support.remove(support.children[0]);
   support.add(objet); support.rotation.y = -0.5;
   if (objet.userData.anim) objet.userData.anim(1.2);
-  R.setSize(l, h, false); camera.aspect = l / h; camera.updateProjectionMatrix();
   const b = new T.Box3().setFromObject(objet), c = b.getCenter(new T.Vector3()), t = b.getSize(new T.Vector3());
   const d = Math.max(t.y * 1.15, Math.hypot(t.x, t.z) * 0.82) / (2 * Math.tan((camera.fov * Math.PI) / 360)) + 1;
   camera.position.set(0, c.y + d * 0.35, d); camera.lookAt(0, c.y, 0);
-  R.render(scene, camera);
-  const g = canvas.getContext("2d"); g.clearRect(0, 0, l, h); g.drawImage(R.domElement, 0, 0, l, h);
+  dessiner(canvas, l, h);
   support.remove(objet);
-  R.setSize(160, 160, false); camera.aspect = 1; camera.updateProjectionMatrix();
   void distance; void hauteur;
 }
