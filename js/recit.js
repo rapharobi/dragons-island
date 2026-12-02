@@ -12,7 +12,7 @@ const CHAPITRES = [
     quand: (e) => e.oeufs.couvoir.niveau >= 1,
     pages: [
       ["Un village s'éveille", "Ton couvoir a grandi. Les dragons sauvages des alentours le sentent : c'est devenu le cœur d'un vrai village."],
-      [`${MENTOR}`, "Sur tes trois îles, des cercles dorés montrent où bâtir. Touche-en un : scierie, carrière et verger travaillent même quand tu dors. Les entrepôts gardent tes réserves, et les tours protègent le tout."],
+      [`${MENTOR}`, "Dans la cour, touche la table d'architecte : le plan de tes îles montre où bâtir et quoi. scierie, carrière et verger travaillent même quand tu dors. Les entrepôts gardent tes réserves, et les tours protègent le tout."],
       ["Le niveau du couvoir", "Chaque niveau du couvoir permet de construire plus de bâtiments et de les améliorer, et laisse tes dragons monter plus haut. Garde un œil sur lui."],
     ],
   },

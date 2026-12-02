@@ -1025,6 +1025,7 @@ function installerClics() {
 
 function action(a, objet) {
   const e = E();
+  if (extensions.modeAction && extensions.modeAction(a, objet)) return;
   if (a.type === "emplacement") {
     const d = e.dragons.find((x) => x.uid === a.uid);
     changer(() => { d.place = a.id; });
@@ -1101,13 +1102,14 @@ export function focaliser(elx, rapproche = true) {
     D.orbite.viser(p.clone().add(new T.Vector3(0, 0.8, 0)), rapproche ? loin : D.orbite.distV < loin * 1.2 ? D.orbite.distV : loin, rapproche ? theta : D.orbite.thetaV, rapproche ? 0.92 : D.orbite.phiV);
   }
   majBoutons();
+  if (extensions.apresFocus) extensions.apresFocus(elx);
 }
 
 // ---------- Étiquettes au-dessus des dragons ----------
 let calqueEtiq = null;
 const etiquettes = new Map();
 function majEtiquettes() {
-  if (!calqueEtiq || !D.focus || ctxJeu.moteur.decor !== D) { if (calqueEtiq) calqueEtiq.hidden = true; return; }
+  if (!calqueEtiq || !D.focus || ctxJeu.moteur.decor !== D || document.body.classList.contains("mode-construction")) { if (calqueEtiq) calqueEtiq.hidden = true; return; }
   calqueEtiq.hidden = false;
   const vus = new Set();
   const v = new T.Vector3();
@@ -1302,7 +1304,7 @@ export function ouvrir(ctx, params = {}) {
   signaler("ecran", "iles");
   if (params.couvoir && extensions.couvoir && !E().oeufs.couvoir.ruine) setTimeout(() => extensions.couvoir(params.quoi), 0);
 }
-export function fermer() { finirPlacement(); calqueEtiq = null; ficheUI = null; fermerListe(); etiquettes.clear(); if (D) D.suivi = null; ctxJeu.moteur.definirZone(null); }
+export function fermer() { if (extensions.quitter) extensions.quitter(); finirPlacement(); calqueEtiq = null; ficheUI = null; fermerListe(); etiquettes.clear(); if (D) D.suivi = null; ctxJeu.moteur.definirZone(null); }
 
 function majBoutons() {
   const c = document.getElementById("iles-choix");

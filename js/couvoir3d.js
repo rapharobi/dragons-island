@@ -12,6 +12,7 @@ import { extensions, moteurIles, focaliser, particule, fermerFiche, nouvelleFich
 import { blocHub, majHub, initHub } from "./couvoir.js";
 import { etape as etapeTuto } from "./tuto.js";
 import { ouvrirVillage, villageOuvert } from "./village.js";
+import { ouvrirConstruction, enConstruction, fermerConstruction } from "./construction.js";
 import { portOuvert } from "./expeditions.js";
 
 const T = window.THREE;
@@ -60,11 +61,11 @@ const ATELIERS = [
   { quoi: "sablier", nom: "Sablier", ic: "⏳", angle: deg(-50), r: 3.3 },
   { quoi: "chantier", nom: "Architecte", ic: "🏗️", angle: deg(-14), r: 3.3 },
   { quoi: "quai", nom: "Dirigeable", ic: "🎈", angle: deg(190), r: 3.35 },
-  { quoi: "village", nom: "Île Mère", ic: "🏛️", angle: deg(234), r: 3.2 },
+  { quoi: "village", nom: "Garde du village", ic: "🛡️", angle: deg(234), r: 3.2 },
   { quoi: "noir", nom: "Œuf noir", ic: "🖤", angle: deg(160), r: 2.1, cache: true },
 ];
-const NOMS = { noir: "Œuf noir", village: "Île Mère", oeufs: "Couveuse", autel: "Autel des œufs", livre: "Livre des dragons", sablier: "Sablier", chantier: "Architecte", quai: "Dirigeable des expéditions" };
-const ICONES = { noir: "🖤", village: "🏛️", oeufs: "🪺", autel: "🥚", livre: "📖", sablier: "⏳", chantier: "🏗️", quai: "🎈" };
+const NOMS = { noir: "Œuf noir", village: "Garde du village", oeufs: "Couveuse", autel: "Autel des œufs", livre: "Livre des dragons", sablier: "Sablier", chantier: "Table d'architecte", quai: "Dirigeable des expéditions" };
+const ICONES = { noir: "🖤", village: "🛡️", oeufs: "🪺", autel: "🥚", livre: "📖", sablier: "⏳", chantier: "📐", quai: "🎈" };
 
 let G = null; // { groupe, ateliers: {quoi: {g, haut, anim}}, echafaudage, lumiere }
 let calque = null, ficheQuoi = null, dernierNiv = null, fete = null, rafraichi = 0;
@@ -310,7 +311,7 @@ function etat(quoi) {
 const etiqs = new Map();
 function majEtiquettes() {
   const ctx = ctxJeuIles(), D = moteurIles();
-  const visible = ctx && D && ctx.ecran === "iles" && ctx.moteur.decor === D && D.focus === "centre" && !E().oeufs.couvoir.ruine && !D.cine && !document.body.classList.contains("en-bataille") && !(G && G.fete);
+  const visible = ctx && D && ctx.ecran === "iles" && ctx.moteur.decor === D && D.focus === "centre" && !E().oeufs.couvoir.ruine && !enConstruction() && !D.cine && !document.body.classList.contains("en-bataille") && !(G && G.fete);
   document.body.classList.toggle("vue-couvoir", !!visible);
   if (!visible) { if (calque) calque.hidden = true; return; }
   if (!calque || !calque.isConnected) { calque = el("div", { class: "cv-etiqs" }); document.getElementById("ecran").append(calque); etiqs.clear(); }
@@ -362,6 +363,7 @@ export function ouvrirFiche(quoi) {
   initHub(ctx);
   if (quoi === "resume") { ficheResume(); return; }
   if (quoi === "livre") { Son.clic(); fermerFiche(); ctx.aller("livre"); return; }
+  if (quoi === "chantier") { fermerFiche(); ouvrirConstruction(); return; }
   if (quoi === "autel" && E().oeufs.choix > 0) { Son.ok(); fermerFiche(); ctx.aller("couvoir", { choisir: true }); return; }
   if (quoi === "village") {
     if (villageOuvert()) { Son.clic(); fermerFiche(); const v = E().village; ouvrirVillage((v && v.vague && v.vague.enAttente) || null); return; }
@@ -407,6 +409,7 @@ extensions.cibleNom = (nom) => {
 // ---------- Fête quand le couvoir monte de niveau ----------
 function feter(niv) {
   const D = moteurIles(), ctx = ctxJeuIles();
+  if (enConstruction()) fermerConstruction();
   fermerFiche();
   focaliser("centre");
   Son.evolution(); setTimeout(() => Son.victoire(), 500);

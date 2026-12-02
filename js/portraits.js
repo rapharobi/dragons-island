@@ -74,3 +74,22 @@ function tourner(t) {
   }
   boucle = requestAnimationFrame(tourner);
 }
+
+// Photo d'un objet 3D (un bâtiment, par exemple) dans un petit dessin fixe
+export function photo(canvas, objet, distance = 4, hauteur = 1.5) {
+  if (!preparer()) return;
+  const l = 200, h = 160;
+  canvas.width = l; canvas.height = h;
+  while (support.children.length) support.remove(support.children[0]);
+  support.add(objet); support.rotation.y = -0.5;
+  if (objet.userData.anim) objet.userData.anim(1.2);
+  R.setSize(l, h, false); camera.aspect = l / h; camera.updateProjectionMatrix();
+  const b = new T.Box3().setFromObject(objet), c = b.getCenter(new T.Vector3()), t = b.getSize(new T.Vector3());
+  const d = Math.max(t.y * 1.15, Math.hypot(t.x, t.z) * 0.82) / (2 * Math.tan((camera.fov * Math.PI) / 360)) + 1;
+  camera.position.set(0, c.y + d * 0.35, d); camera.lookAt(0, c.y, 0);
+  R.render(scene, camera);
+  const g = canvas.getContext("2d"); g.clearRect(0, 0, l, h); g.drawImage(R.domElement, 0, 0, l, h);
+  support.remove(objet);
+  R.setSize(160, 160, false); camera.aspect = 1; camera.updateProjectionMatrix();
+  void distance; void hauteur;
+}

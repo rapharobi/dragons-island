@@ -15,6 +15,7 @@ import * as Boutique from "./boutique.js";
 import * as Reglages from "./reglages.js";
 import * as Pilotage from "./pilotage.js";
 import "./village.js";
+import "./construction.js";
 import "./couvoir3d.js";
 import "./journal.js";
 import { verifierRecits } from "./recit.js";
@@ -211,7 +212,7 @@ async function demarrer() {
     // Fin de la réparation du couvoir : la cinématique se joue sur les îles
     if (E().cineReparation && ctx.ecran === "iles" && document.getElementById("modale").hidden) { E().cineReparation = false; Iles.cinematiqueReparation(() => signaler("reparation_finie")); }
     verifierExpedition();
-    if (ctx.ecran === "iles" && document.getElementById("modale").hidden && !document.querySelector(".histoire") && !document.body.classList.contains("en-bataille")) verifierMage();
+    if (ctx.ecran === "iles" && document.getElementById("modale").hidden && !document.querySelector(".histoire") && !document.body.classList.contains("en-bataille") && !document.body.classList.contains("mode-construction")) verifierMage();
     if (E().chantierFini) { delete E().chantierFini; toast("Le chantier du couvoir est terminé !", "bon"); }
   }, 2000);
   // Écran d'accueil : le portail magique (sans les îles derrière)

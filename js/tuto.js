@@ -139,13 +139,13 @@ const ETAPES = {
   batir: {
     cible: "iles", vise: () => "libre",
     entree: (e) => { e.ressources.brindilles += 30; e.ressources.pierres += 40; },
-    texte: () => "Ton couvoir est devenu le cœur d'un village ! Je t'offre des pierres et des brindilles pour commencer. Va sur une île et touche un cercle doré : construis une scierie ou une carrière. Elles produisent toutes seules, même quand tu dors.",
+    texte: () => "Ton couvoir est devenu le cœur d'un village ! Je t'offre des pierres et des brindilles pour commencer. Touche la table d'architecte sur l'île Mère : le plan s'ouvre. Choisis une île, puis construis une scierie ou une carrière. Elles produisent toutes seules, même quand tu dors.",
     quand: (n, d) => n === "construit" && ["scierie", "carriere", "verger"].includes(d), suite: "tourd",
   },
   tourd: {
     cible: "iles", vise: () => "libre",
     entree: (e) => { e.ressources.brindilles += 20; e.ressources.pierres += 50; },
-    texte: () => "Il faut aussi défendre tout ça. Touche un autre cercle doré et construis une tour : la lave brûle, le givre ralentit, l'eau repousse. Elle tirera toute seule.",
+    texte: () => "Il faut aussi défendre tout ça. Rouvre le plan avec la table d'architecte et construis une tour : la lave brûle, le givre ralentit, l'eau repousse. Elle tirera toute seule.",
     quand: (n, d) => n === "construit" && String(d).startsWith("tour"), suite: "defense",
   },
   defense: {

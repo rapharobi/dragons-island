@@ -143,7 +143,7 @@ export class Orbite {
       if (!this.actif || !this.pointeurs.has(e.pointerId)) return;
       const p = this.pointeurs.get(e.pointerId);
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
-      if (this.pointeurs.size === 1 && p.pan && this.deplacement) {
+      if (this.pointeurs.size === 1 && (p.pan || this.panDoigt) && this.deplacement) {
         this.glisser(dx, dy);
       } else if (this.pointeurs.size === 1) {
         this.thetaV -= dx * 0.008; this.phiV = Math.max(this.phiMin, Math.min(this.phiMax, this.phiV - dy * 0.006));
@@ -156,6 +156,7 @@ export class Orbite {
         if (avant > 0) this.distV = Math.max(this.min, Math.min(this.max, this.distV * (avant / apres)));
         // Les deux doigts qui glissent ensemble déplacent la vue (le milieu bouge de la moitié du geste)
         if (this.deplacement) this.glisser(dx / 2, dy / 2);
+        if (this.panDoigt) { let da = Math.atan2(e.clientY - autres.y, e.clientX - autres.x) - Math.atan2(p.y - autres.y, p.x - autres.x); if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2; this.thetaV += da; }
         this.bouge += 10;
       }
       p.x = e.clientX; p.y = e.clientY;
