@@ -12,6 +12,7 @@ import { E, maintenant } from "./etat.js";
 import { el, styles } from "./ui.js";
 import { Son, Musique } from "./son.js";
 import { construireRoi, AnimRoi } from "./roi.js";
+import { habiller, glisser } from "./meteo.js";
 
 const T = window.THREE;
 const etroit = () => window.innerWidth / window.innerHeight < 0.8;
@@ -299,8 +300,8 @@ function ruban(pts, l, m) {
 function construire() {
   const scene = new T.Scene();
   scene.fog = new T.Fog(0x1a1a2e, 160, 320);
-  scene.add(ciel(0x14183a, 0x5a4a78, 0x1a1428, 300));
-  eclairage(scene, { ciel: 0xe8e0ff, sol: 0x3a3040, hemi: 0.85, soleil: 0xfff0d8, force: 1.6, zoneOmbre: 30, x: 14, y: 24, z: 10, carte: 2048 });
+  const sky = ciel(0x14183a, 0x5a4a78, 0x1a1428, 300); scene.add(sky);
+  const lum = eclairage(scene, { ciel: 0xe8e0ff, sol: 0x3a3040, hemi: 0.85, soleil: 0xfff0d8, force: 1.6, zoneOmbre: 30, x: 14, y: 24, z: 10, carte: 2048 });
   const camera = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
   // Terrain
   const geo = new T.PlaneGeometry(LARG * 2.3, PROF * 2.25, 92, 140).rotateX(-Math.PI / 2);
@@ -386,9 +387,11 @@ function construire() {
       const vc = A.voulu.cible.clone().add(new T.Vector3(A.libre.x, 0, A.libre.z));
       A.vue.cible.lerp(vc, k); A.vue.zoom += (A.voulu.zoom * A.libre.zoom - A.vue.zoom) * k; A.vue.az += (A.libre.az - A.vue.az) * k;
       cadrer();
+      glisser(dt); temps(dt);
       majEtiquettes();
     },
   };
+  const temps = habiller({ scene, sky, lum, force: 0, couleurs: { haut: 0x14183a, milieu: 0x5a4a78, bas: 0x1a1428, brume: 0x1a1a2e, ciel: 0xb8b8e8, soleil: 0xd8dcff }, centre: () => A.vue.cible, portee: () => Math.max(6, 20 / A.vue.zoom) });
   installerToucher();
 }
 

@@ -90,7 +90,7 @@ function creerUnite(id, niveau, camp, opts = {}) {
   const anim = new Animateur(rig);
   const vol = rig.ailes && rig.ailes.length > 0 && stade >= 1 && habitatDe(id) !== "fond";
   const d = opts.d || { id, niveau, nid: 2, armure: null };
-  const pv = Math.round(pvMax(d) * (camp === "moi" ? (A.bastion ? 2.8 : 2.2) : A.bastion ? 1.5 : 1.9));
+  const pv = Math.round(pvMax(d) * (camp === "moi" ? (A.bastion ? 2.8 / (A.doux || 1) ** 0.5 : 2.2) : A.bastion ? 1.5 : 1.9));
   return { id, camp, d: opts.d, niveau, element: PAR_ID[id].element, nom: PAR_ID[id].nom, m, rig, anim, pv, max: pv, barre: b3, taille: taille * ech, haut, vol, alt: vol ? 2.4 + Math.random() * 0.8 : 0,
     recharge: 0.4 + Math.random() * 0.6, lent: 0, cible: null, chemin: [], vitesse: (vol ? 2.7 : 1.9) * (camp === "moi" ? 1 : 0.9), garde: opts.garde ? opts.garde.clone() : null, ph: Math.random() * 6 };
 }
@@ -539,7 +539,7 @@ function majDefenses(dt, miens) {
     const u = viser(b.w, tr.portee * (1 + 0.08 * (b.nv - 1)) + 1.2);
     if (!u) continue;
     b.recharge = tr.cadence;
-    projectile(b.w.clone().add(new T.Vector3(0, (b.g.userData.hauteurTir || 2.4) * b.g.scale.x, 0)), u, tr.degats * (1 + 0.35 * (b.nv - 1)) * (A.bastion ? (A.limite > 10 ? 0.7 : 0.85) : 1.3), tr.couleur, { type: b.type, duree: 0.55, arc: 0.9, gros: true });
+    projectile(b.w.clone().add(new T.Vector3(0, (b.g.userData.hauteurTir || 2.4) * b.g.scale.x, 0)), u, tr.degats * (1 + 0.35 * (b.nv - 1)) * (A.bastion ? (A.limite > 10 ? 0.7 : 0.85) * (A.doux || 1) : 1.3), tr.couleur, { type: b.type, duree: 0.55, arc: 0.9, gros: true });
   }
   if (A.couvoir.gel > 0) A.couvoir.gel -= dt;
   for (const t of A.couvoir.tourelles) {
@@ -550,7 +550,7 @@ function majDefenses(dt, miens) {
     const u = viser(w, 9);
     if (!u) continue;
     t.recharge = 1.3;
-    projectile(w, u, A.bastion ? 8 + 3 * A.n : 12 + 6 * A.n, 0xffd27a, { type: "couvoir", duree: 0.5 });
+    projectile(w, u, A.bastion ? (8 + 3 * A.n) * (A.doux || 1) : 12 + 6 * A.n, 0xffd27a, { type: "couvoir", duree: 0.5 });
   }
 }
 function majTirs(dt) {

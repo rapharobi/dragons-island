@@ -245,7 +245,7 @@ export function construireBastion(q, s, et) {
   // Le donjon, au cœur
   const fort = donjon(pays, n, r, s); scene.add(fort);
   fort.traverse((o) => { o.userData.cible = "couvoir"; });
-  const pvD = 700 + 300 * n;
+  const pvD = Math.round((700 + 300 * n) * (q === 0 ? 0.72 : 1)); // la première quête reste à la portée d'un débutant
   A.couvoir = { type: "donjon", g: fort, pv: pvD, max: pvD, w: new T.Vector3(0, 0, 0), element: null, rang: rangDedans, tourelles: (fort.userData.tourelles || []).map((c) => ({ c, recharge: Math.random() })), nom: "le donjon", hautBarre: 6.6 + n * 0.1, rayon: 2.6 };
   // Dans quel anneau est-on ? (0 : dehors)
   const dans = (p, an) => { let ok = false; const l = an.pts; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i].z > p.z) !== (l[j].z > p.z) && p.x < ((l[j].x - l[i].x) * (p.z - l[i].z)) / (l[j].z - l[i].z) + l[i].x) ok = !ok; return ok; };
@@ -271,9 +271,9 @@ export function construireBastion(q, s, et) {
     peutPoser: (p) => (rangDe(p) > 0 ? "Pose tes dragons devant les remparts." : Math.hypot(p.x, p.z) < forme.r + 1.5 ? "Un peu plus loin des remparts." : Math.hypot(p.x, p.z) > 25 ? "Trop loin du bastion." : null),
   };
   // Les gardes du bastion
-  A.gardes = []; const nbG = borne(2, 8, 1 + Math.round(n * 0.7));
+  A.gardes = []; const nbG = borne(2, 8, (q === 0 ? 0 : 1) + Math.round(n * 0.7));
   for (let i = 0; i < nbG; i++) { const elx = pays.elements[i % pays.elements.length], esp = DRAGONS.filter((d) => d.element === elx), a = (i / nbG) * Math.PI * 2, d = forme.r * 0.78; A.gardes.push({ id: esp[(i * 3 + s) % esp.length].id, niv: borne(1, 20, Math.round(n * 1.6 + q * 0.8 + (r() - 0.5) * 2)), garde: new T.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d) }); }
-  A.n = n; A.duree = 210; A.fort = fort; A.bastion = true;
+  A.n = n; A.doux = q === 0 ? 0.6 : 1; A.duree = 210; A.fort = fort; A.bastion = true;
   A.vue = { cible: new T.Vector3(0, 0, 3), dist: window.innerWidth / window.innerHeight < 0.8 ? 60 : 40, phi: 0.82 };
   A.limite = forme.r;
   return A;

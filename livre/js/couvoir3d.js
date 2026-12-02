@@ -241,9 +241,9 @@ let annonceFaite = false;
 function annoncerDernier() {
   if (annonceFaite || !ctxJeuIles() || ctxJeuIles().ecran !== "iles" || !document.getElementById("modale").hidden || document.querySelector(".histoire, .accueil") || E().oeufs.choix > 0) return;
   annonceFaite = true;
-  const texte = "Houhou… Dix dragons ! C'était le dernier œuf que j'ai pu trouver sur ce continent. Je pars voir au loin si d'autres attendent, puis je reviendrai sur mon perchoir : mes quêtes, elles, continuent chaque jour. Pour de nouveaux œufs, envoie le dirigeable, attaque des villages et affronte le dragon-roi.";
+  const texte = "Houhou… Dix dragons ! C'était mon dernier œuf. Je pars en voyage, mes quêtes restent. D'autres œufs ? Dirigeable, villages et dragon-roi.";
   Son.hibou();
-  modale({ titre: "Le dernier œuf de Yboo", contenu: el("div", { class: "yb-dit" }, el("span", { html: TETE }), el("p", {}, texte)), fermable: false, boutons: [{ texte: "Bon voyage, Yboo !", classe: "principal", action: () => grandVoyage() }] });
+  modale({ titre: "Le dernier œuf de Yboo", contenu: el("div", { class: "yb-dit" }, el("span", { html: TETE }), el("p", {}, texte)), fermable: false, boutons: [{ texte: "Bon voyage, Yboo !", classe: "principal", action: () => { grandVoyage(); if (ficheQuoi === "yboo") ouvrirFiche("yboo"); } }] });
   parler(texte);
 }
 

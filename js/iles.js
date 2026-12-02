@@ -225,7 +225,7 @@ function construireDecor() {
   const sg = new T.BufferGeometry(); const sp = [];
   for (let i = 0; i < 700; i++) { const a = Math.random() * Math.PI * 2, b = Math.random() * 0.45 + 0.1, R = 320; sp.push(Math.cos(a) * Math.cos(b) * R, Math.sin(b) * R, Math.sin(a) * Math.cos(b) * R); }
   sg.setAttribute("position", new T.Float32BufferAttribute(sp, 3));
-  scene.add(new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: 1.1, fog: false })));
+  const etoiles = new T.Points(sg, new T.PointsMaterial({ color: 0xffffff, size: 1.1, fog: false, transparent: true })); scene.add(etoiles);
 
   const camera = new T.PerspectiveCamera(42, 1, 0.1, 760);
   const orbite = new Orbite(camera, document.getElementById("scene3d"));
@@ -257,7 +257,7 @@ function construireDecor() {
   }
   garnirIles(iles);
   D = {
-    scene, camera, orbite, iles, centre, sky, nuages, lum, ponts, forteresse: null, forteresseNiv: null,
+    scene, camera, orbite, iles, centre, sky, etoiles, nuages, lum, ponts, forteresse: null, forteresseNiv: null,
     dragons: new Map(),
     couvoir: null, couvoirCle: null,
     focus: null, t: 0, fond: false, suivi: null, placement: null, marqueurs: [], repas: [], rituel: null, eclats: [], meteores: [], secousse: 0, eclipse: 0,
@@ -1108,7 +1108,7 @@ export function focaliser(elx, rapproche = true) {
   const cible = elx === "tout" || elx === "centre" ? new T.Vector3(0, 0, 0) : POS_ILES[elx].clone();
   s.target.position.copy(cible);
   s.position.copy(cible).add(new T.Vector3(14, 24, 10));
-  const z = elx === "tout" ? 55 : 18;
+  const z = elx === "tout" ? 55 : 24; s.shadow.camera.far = 70;
   Object.assign(s.shadow.camera, { left: -z, right: z, top: z, bottom: -z });
   s.shadow.camera.updateProjectionMatrix();
   if (elx === "tout") D.orbite.viser(new T.Vector3(0, 0, 0), 64, D.orbite.thetaV, 0.95);

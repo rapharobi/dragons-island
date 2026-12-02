@@ -7,6 +7,7 @@ import { DRAGONS, PAR_ID, MATERIAUX, ENERGIE_MAX, pvMax } from "./regles.js";
 import { el, styles, toast, modale, icone } from "./ui.js";
 import { Son } from "./son.js";
 import * as Iles from "./iles.js";
+import { forcer } from "./meteo.js";
 
 let ctxJeu = null, ui = null;
 const vue = { res: "gemmes", qte: 100, espece: DRAGONS[0].id, niveau: 10, uid: null, ile: "feu" };
@@ -63,7 +64,8 @@ function rendre() {
     el("div", { class: "pil-ev" },
       el("button", { onclick: () => lancerEv("seisme") }, el("span", {}, "〰"), "Séisme", el("small", {}, "tout tremble")),
       el("button", { onclick: () => lancerEv("meteorites") }, el("span", {}, "☄"), "Météorites", el("small", {}, "pluie de feu")),
-      el("button", { onclick: () => lancerEv("eclipse") }, el("span", {}, "◐"), "Éclipse", el("small", {}, "nuit en plein jour")))));
+      el("button", { onclick: () => lancerEv("eclipse") }, el("span", {}, "◐"), "Éclipse", el("small", {}, "nuit en plein jour"))),
+    el("div", { class: "pil-l" }, ...[["☀️ Clair", { sorte: "clair" }], ["☁️", { sorte: "nuageux" }], ["🌧️", { sorte: "pluie" }], ["⛈️", { sorte: "orage" }], ["🌨️", { sorte: "neige" }], ["🌫️", { sorte: "brume" }], ["Midi", { heure: 13 }], ["Soir", { heure: 19.2 }], ["Nuit", { heure: 1 }], ["Vrai temps", null]].map(([n, f]) => el("button", { class: "btn petit", onclick: () => { Son.clic(); forcer(f); ctxJeu.aller("iles"); } }, n)))));
 
   // Ressources
   const qte = el("input", { type: "number", min: 1, value: vue.qte, oninput: (ev) => { vue.qte = Math.max(1, Math.floor(+ev.target.value || 1)); } });

@@ -9,6 +9,8 @@ import { initAudio, Musique, reglerVolumes, Son } from "./son.js";
 import { el, icone, toast, modale } from "./ui.js";
 import { gain, iris } from "./dynamo.js";
 import { ecranAccueil } from "./portail.js";
+import { notifier } from "./notifs.js";
+import "./meteo.js";
 import * as Iles from "./iles.js";
 import * as Couvoir from "./couvoir.js";
 import * as Livre from "./grimoire.js";
@@ -149,7 +151,7 @@ function majHud() {
   if (hud.dataset.cle !== cle || !hud.firstChild) {
     hud.dataset.cle = cle; hud.innerHTML = "";
     hud.append(
-      el("div", { class: "logo" }, "Dragon World", el("small", {}, "bêta 0.22")),
+      el("div", { class: "logo" }, "Dragon World", el("small", {}, "bêta 0.23")),
       el("div", { class: "ressources" },
         fini && el("span", { class: "puce mage", title: "Ton niveau de mage", role: "button", onclick: () => { Son.clic(); ouvrirMage(); } }, el("b", {}, niveauMage())),
         el("span", { class: "puce energie", "data-res": "energie", title: "Énergie : se recharge de 1 par heure", role: "button", onclick: () => { Son.clic(); infoRessource("energie"); } }, icone("energie"), `${en}`),
@@ -206,6 +208,7 @@ async function demarrer() {
     if (ctx.ecran === "iles" && document.getElementById("modale").hidden && !document.querySelector(".histoire") && !document.body.classList.contains("en-bataille")) {
       const r = verifierRaids();
       if (r) {
+        notifier("attaque", "Ton village a été attaqué !", r.etoiles ? `${r.nom} a percé tes défenses.` : `Tu as repoussé ${r.nom}.`);
         Son.crier("feu", 0.9);
         modale({ titre: r.etoiles ? `${r.nom} a attaqué ton village !` : `Tu as repoussé ${r.nom} !`,
           contenu: el("div", { style: { display: "grid", gap: "8px" } }, el("div", { style: { fontSize: "30px", textAlign: "center", color: "var(--ambre)", letterSpacing: "5px" } }, "★".repeat(r.etoiles) + "☆".repeat(3 - r.etoiles)),
@@ -218,7 +221,7 @@ async function demarrer() {
     if (E().cineReparation && ctx.ecran === "iles" && document.getElementById("modale").hidden) { E().cineReparation = false; Iles.cinematiqueReparation(() => signaler("reparation_finie")); }
     verifierExpedition();
     if (ctx.ecran === "iles" && document.getElementById("modale").hidden && !document.querySelector(".histoire") && !document.body.classList.contains("en-bataille") && !document.body.classList.contains("mode-construction") && verifierMage()) astuce("mage", "Ton niveau de mage grandit avec tout ce que tu fais. Touche son badge, en haut à gauche, pour voir les récompenses à venir.");
-    if (E().chantierFini) { delete E().chantierFini; toast("Le chantier du couvoir est terminé !", "bon"); }
+    if (E().chantierFini) { delete E().chantierFini; notifier("chantier", "Chantier fini !", "L'île Mère a grandi."); toast("Le chantier du couvoir est terminé !", "bon"); }
   }, 2000);
   // Écran d'accueil : le portail magique (sans les îles derrière)
   const entrer = () => {

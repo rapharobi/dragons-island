@@ -197,6 +197,12 @@ export const Son = {
     for (let i = 0; i < 12; i++) ech("pierre", t + 0.2 + Math.random() * 3.8, { vol: 0.35 + Math.random() * 0.3, vitesse: 0.45 + Math.random() * 0.25, filtre: 1600, rev: 0.2 });
   },
   sifflement() { const t = T0(); bruit(t, 1.5, 0.12, "bandpass", 3200, 600, busEffets, { q: 6, a: 0.3, rev: 0.3 }); },
+  tonnerre(v = 1) {
+    const t = T0();
+    bruit(t, 0.35, 0.5 * v, "lowpass", 2400, 300, busEffets, { a: 0.005 });
+    bruit(t + 0.05, 3.4, 0.55 * v, "lowpass", 160, 50, busEffets, { a: 0.08, rev: 0.5 });
+    osc("sine", 52, t, 2.6, 0.22 * v, busEffets, { a: 0.05, vers: 30 });
+  },
   eclipse() { const t = T0(); [110, 138.6, 164.8].forEach((f, i) => osc("sine", f, t + i * 0.4, 5, 0.06, busEffets, { a: 1.2, rev: 0.8 })); },
   croquer(sorte = "rations") {
     const t = T0();
@@ -318,6 +324,21 @@ export const Son = {
   },
   tic() { const t = T0(); osc("square", 1200, t, 0.03, 0.04, busEffets, { filtre: 3000 }); },
 };
+
+// ---------- Pluie et vent, en continu et tout bas ----------
+let amb = null;
+export function ambiance(pluie, vent) {
+  if (!ctx || !bruitBuf) return;
+  if (!amb) {
+    if (pluie < 0.05 && vent < 0.3) return;
+    const boucle = (type, f, q) => { const s = ctx.createBufferSource(); s.buffer = bruitBuf; s.loop = true; const fi = ctx.createBiquadFilter(); fi.type = type; fi.frequency.value = f; fi.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(fi); fi.connect(g); g.connect(busEffets); s.start(); return { g, fi }; };
+    amb = { p: boucle("bandpass", 2600, 0.5), v: boucle("bandpass", 320, 1.4) };
+  }
+  const t = ctx.currentTime;
+  amb.p.g.gain.setTargetAtTime(pluie * 0.075, t, 1.2);
+  amb.v.g.gain.setTargetAtTime(Math.max(0, vent - 0.25) * (0.06 + Math.random() * 0.09), t, 0.8);
+  amb.v.fi.frequency.setTargetAtTime(220 + Math.random() * 260, t, 0.9);
+}
 
 // ---------- Musiques (composées avec Lyria 3, dans musique/) ----------
 // Chaque scène a sa liste. Les morceaux sont lus par le moteur audio du jeu (pas par un lecteur du navigateur) :

@@ -3,6 +3,8 @@ import { E, changer, lieuSauvegarde, reinitialiser } from "./etat.js";
 import { bientot } from "./ui.js";
 import { el, styles, toast, modale } from "./ui.js";
 import { Son, reglerVolumes, initAudio } from "./son.js";
+import { meteoPossible, demanderLieu, oublierLieu, nomTemps } from "./meteo.js";
+import { NOTIFS, notifsPossibles, demanderNotifs } from "./notifs.js";
 import { pleinEcranPossible, basculerPleinEcran } from "./portail.js";
 
 let ctxJeu = null, ui = null;
@@ -66,6 +68,25 @@ function rendre() {
   p.append(bloc("combat", "⚔️", "Combat", r.chrono ? `${r.chrono} s` : "Sans limite",
     el("p", {}, "Temps pour choisir"),
     seg([[20, "20 secondes"], [40, "40 secondes"], [0, "Sans limite"]], r.chrono, (v) => changer((s) => { s.reglages.chrono = v; }))));
+  // Le ciel : inventé, ou celui de la ville du joueur s'il l'accepte
+  p.append(bloc("meteo", "⛅", "Météo", nomTemps(),
+    meteoPossible() ? el("p", {}, "« Chez moi » envoie ta position, arrondie à ta ville, à ", el("a", { href: "https://open-meteo.com/", target: "_blank", rel: "noopener" }, "Open-Meteo"), ".") : el("p", {}, "Le vrai temps de ta ville marche sur le site du jeu. Ici : ton heure, et un temps inventé."),
+    meteoPossible() ? seg([[false, "Inventée"], [true, "Chez moi"]], !!r.meteo, (v) => {
+      changer((s) => { s.reglages.meteo = v; });
+      if (!v) { oublierLieu(); return; }
+      demanderLieu().then((ok) => { if (ok) toast(`Il fait : ${nomTemps()}`, "bon"); else toast("Météo injoignable, on réessaiera.", "mal"); if (ui.querySelector(".rg")) rendre(); },
+        () => { changer((s) => { s.reglages.meteo = false; }); oublierLieu(); toast("Position refusée : le temps reste inventé.", "mal"); if (ui.querySelector(".rg")) rendre(); });
+    }) : null));
+  const ns = r.notifs || {};
+  p.append(bloc("notif", "🔔", "Notifications", notifsPossibles() ? `${NOTIFS.filter(([k]) => ns[k]).length}/${NOTIFS.length}` : "",
+    notifsPossibles() ? el("div", { class: "seg" }, ...NOTIFS.map(([k, n]) => el("button", { class: ns[k] ? "actif" : "", role: "checkbox", "aria-checked": ns[k] ? "true" : "false", onclick: async () => {
+      Son.clic();
+      const on = !(E().reglages.notifs || {})[k];
+      if (on && !(await demanderNotifs())) { toast("Ton navigateur a refusé les notifications.", "mal"); return; }
+      changer((s) => { s.reglages.notifs = { ...(s.reglages.notifs || {}), [k]: on }; }); rendre();
+    } }, (ns[k] ? "✓ " : "") + n))) : el("p", {}, "Les notifications marchent sur le site du jeu."),
+    notifsPossibles() ? el("p", {}, "Quand le jeu reste ouvert en arrière-plan.") : null,
+    bientot("même quand l'appli est fermée.")));
   // L'appli sur l'écran d'accueil
   const dejaAppli = window.matchMedia && (matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: standalone)").matches);
   if (!dejaAppli) p.append(bloc("appli", "📲", "Installer l'appli", "",
@@ -86,6 +107,6 @@ function rendre() {
     if (++tapes < 7) return;
     try { localStorage.setItem("dw-pilote", "1"); } catch (e) { /* stockage refusé */ }
     toast("Pilotage débloqué.", "bon"); rendre();
-  } }, "Dragon World · bêta 0.22"));
+  } }, "Dragon World · bêta 0.23"));
   ui.append(p);
 }
