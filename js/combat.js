@@ -13,7 +13,8 @@ import { Son, Musique } from "./son.js";
 import { adversaire, resultat as resultatLigue, blocLigue, bonusNiveau, nomRang, difficulte } from "./ligues.js";
 import { ouvrirArchipel, cibleArchipel, ILES_COMBAT } from "./archipel.js";
 import { lancerAttaque, niveauVillage, codeVillage, lireCodeVillage, boucliers } from "./attaque.js";
-import { boss, blocBoss, infliger, nomBoss } from "./boss.js";
+import { boss, blocBoss, infliger, nomBoss, PALIERS } from "./boss.js";
+import { construireRoi, AnimRoi, posturesRoi, motifDuCombat, elementSuivant, NOM_ROI } from "./roi.js";
 import { contenuHall, historiser, verifierSaison } from "./hall.js";
 import { blocExpedition } from "./expeditions.js";
 import { blocLegendes, statutLegendes, etape as etapeHistoire, reussir as reussirHistoire, finBase as finBaseHistoire, QUETES } from "./legendes.js";
@@ -62,6 +63,10 @@ styles("combat", `
 .cb-tag.eux { border-color: #ff6b6b; }
 .cb-tag::after { content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #ffd27a; border-bottom: 0; } .cb-tag.eux::after { border-top-color: #ff6b6b; }
 .score { padding: 8px 10px; display: grid; gap: 4px; min-width: 0; }
+.roi-barre { grid-column: 1 / -1; padding: 7px 11px 8px; display: grid; gap: 5px; border-color: color-mix(in srgb, var(--el) 60%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--el) 30%, transparent); }
+.roi-tete { display: flex; gap: 8px; align-items: center; } .roi-tete b { font-family: var(--titre); font-size: 18px; color: var(--el); } .roi-tete .num { margin-left: auto; font: 700 12px var(--mono); }
+.roi-vie { position: relative; height: 14px; border-radius: 7px; background: rgba(255,255,255,.08); overflow: hidden; border: 1px solid rgba(255,255,255,.14); } .roi-vie i { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--el) 55%, #400), var(--el)); transition: width .5s; } .roi-vie u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.55); }
+.roi-motif { display: flex; gap: 5px; align-items: center; font-size: 11px; color: var(--doux); min-height: 18px; } .roi-motif .quest { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; border: 1px dashed var(--ambre); color: var(--ambre); font-weight: 700; }
 .score.nous { border-color: rgba(255,210,122,.45); } .score.eux { border-color: rgba(255,107,107,.45); }
 .score .actif { display: flex; gap: 6px; align-items: center; min-width: 0; } .score .actif b { font-family: var(--titre); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .score.droite .actif { flex-direction: row-reverse; }
@@ -87,7 +92,10 @@ styles("combat", `
 .cb-modes button { flex: 1; max-width: 130px; padding: 5px 8px; border-radius: 999px; border: 1px solid var(--trait-fort); background: rgba(255,255,255,.04); color: var(--doux); font-size: 12px; font-weight: 600; }
 .cb-modes button.actif { background: var(--ambre); color: #1a1208; border-color: var(--ambre); }
 .cb-auto { justify-items: center; }
-.cb-stop-auto { position: fixed; z-index: 17; left: 50%; transform: translateX(-50%); top: calc(var(--haut) + 92px); padding: 6px 10px; border-radius: 999px; border: 1px solid var(--trait-fort); background: rgba(13,14,19,.86); color: var(--doux); font-size: 12px; font-weight: 700; }
+#ecran:has(.cb-bas:not(.cb-auto)) .cb-stop-auto:not(.actif) { display: none; }
+.tour-col { display: grid; gap: 6px; justify-items: center; }
+.cb-haut.boss .score { padding: 6px 9px; gap: 3px; } .cb-haut.boss .score .nom { display: none; } .cb-haut.boss { grid-template-columns: minmax(0, 1fr) auto; } .cb-haut.boss .tour { padding: 5px 12px; } .cb-haut.boss .tour b { font-size: 16px; } .cb-haut.boss .tour .etiquette { display: none; }
+.cb-stop-auto { padding: 6px 10px; white-space: nowrap; border-radius: 999px; border: 1px solid var(--trait-fort); background: rgba(13,14,19,.86); color: var(--doux); font-size: 12px; font-weight: 700; }
 .cb-stop-auto.actif { border-color: #ff8a6a; color: #ffd0c0; background: rgba(120,30,20,.86); box-shadow: 0 0 14px rgba(255,110,80,.35); }
 .points-auto { display: flex; gap: 6px; } .points-auto i { width: 8px; height: 8px; border-radius: 50%; background: var(--ambre); animation: pulse-auto 1s infinite; } .points-auto i:nth-child(2) { animation-delay: .2s; } .points-auto i:nth-child(3) { animation-delay: .4s; }
 @keyframes pulse-auto { 50% { opacity: .2; transform: scale(.6); } }
@@ -297,27 +305,27 @@ function placerDragon(cote, membre, entree = true) {
     ancien.anim.jouer("sortie", { surFin: () => D.scene.remove(ancien.support) });
     setTimeout(() => D.scene.remove(ancien.support), 900);
   }
-  const rig = construireDragon(membre.id, membre.stade, { armure: membre.armure, ul: membre.ul });
+  const rig = membre.roi ? construireRoi(membre.element) : construireDragon(membre.id, membre.stade, { armure: membre.armure, ul: membre.ul });
   const taille = Math.max(rig.taille.x, rig.taille.z);
-  const ech = Math.max(0.65, Math.min(1.7, 2.6 / taille));
+  const ech = membre.roi ? 0.82 : Math.max(0.65, Math.min(1.7, 2.6 / taille));
   rig.racine.scale.setScalar(ech);
   const support = new T.Group();
-  support.position.set(0, 0, cote === 0 ? 2.3 : -2.3);
+  support.position.set(0, 0, cote === 0 ? (C && C.mode === "boss" ? 3 : 2.3) : membre.roi ? -3.6 : -2.3);
   support.rotation.y = cote === 0 ? Math.PI : 0;
   support.add(rig.racine);
   D.scene.add(support);
-  const anim = new Animateur(rig);
-  const vol = rig.ailes && rig.ailes.length > 0 && membre.stade >= 1 && habitatDe(membre.id) !== "fond";
+  const anim = membre.roi ? new AnimRoi(rig) : new Animateur(rig);
+  const vol = !membre.roi && rig.ailes && rig.ailes.length > 0 && membre.stade >= 1 && habitatDe(membre.id) !== "fond";
   if (vol) anim.jouer("vol");
   if (entree) anim.jouer("entree");
   if (membre.pv <= 0) anim.jouer("ko");
   if (vol && membre.pv > 0) support.position.y = 3;
   D.cotes[cote] = { membre, rig, anim, support, ech, vol, plonge: null, ph: Math.random() * 6, haut: rig.taille.y * ech };
-  marquer(cote, membre.element);
+  marquer(cote, membre.element, support.position.z, membre.roi ? 2.1 : 1);
   const h = ui && ui.querySelector(".cb-haut"); if (h && C) h.replaceWith(rendreHaut());
 }
 // Sous le dragon de chaque camp : un cercle à sa couleur (doré chez toi, rouge en face) et le logo de son élément
-function marquer(cote, element) {
+function marquer(cote, element, z = cote === 0 ? 2.3 : -2.3, taille = 1) {
   D.marques2 = D.marques2 || [null, null];
   const ancien = D.marques2[cote];
   if (ancien) D.scene.remove(ancien);
@@ -326,7 +334,7 @@ function marquer(cote, element) {
   disque.rotation.x = -Math.PI / 2; disque.rotation.z = cote === 0 ? 0 : Math.PI; g.add(disque);
   const anneau = new T.Mesh(new T.RingGeometry(1.2, 1.29, 44), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, side: T.DoubleSide })); anneau.rotation.x = -Math.PI / 2; g.add(anneau);
   const anneau2 = new T.Mesh(new T.RingGeometry(1.36, 1.4, 6), new T.MeshBasicMaterial({ color: ELEMENTS[element].couleur, transparent: true, opacity: 0.8, depthWrite: false, side: T.DoubleSide })); anneau2.rotation.x = -Math.PI / 2; g.add(anneau2);
-  g.position.set(0, 0.035, cote === 0 ? 2.3 : -2.3); g.renderOrder = 2;
+  g.position.set(0, 0.035, z); g.scale.setScalar(taille); g.renderOrder = 2;
   g.userData = { anneau, anneau2, disque };
   D.scene.add(g); D.marques2[cote] = g;
 }
@@ -338,7 +346,7 @@ function majEtiquettesCombat() {
   for (let i = 0; i < 2; i++) {
     let e = document.getElementById("cb-tag" + i);
     const c = D.cotes[i];
-    if (!calque || !C || C.fini || !c || ctxJeu.moteur.decor !== D) { if (e) e.remove(); continue; }
+    if (!calque || !C || C.fini || !c || c.membre.roi || ctxJeu.moteur.decor !== D) { if (e) e.remove(); continue; }
     if (!e) { e = el("div", { id: "cb-tag" + i, class: "cb-tag " + (i ? "eux" : "nous") }); document.body.append(e); e.dataset.k = ""; }
     const m = c.membre, k = `${m.nom}|${m.niveau}|${Math.round(m.pv)}`;
     if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = ""; e.append(logo(m.element, 18), el("b", {}, m.nom), el("span", { class: "num" }, `Nv ${m.niveau}`), barre(Math.max(0, m.pv), m.pvMax, "pv")); }
@@ -1107,6 +1115,7 @@ function membreJoueur(d) {
   return { d, id: d.id, niveau: d.niveau, stade: stadeEffectif(d), pv: d.pv, pvMax: pvMax(d), postures: postures(d), element: PAR_ID[d.id].element, nom: PAR_ID[d.id].nom, armure: d.armure, ul: d.ul, utilise: false };
 }
 
+let motifRoi = null;
 function lancer() {
   if (ctxJeu && ctxJeu.moteur.decor !== D) montrerArene();
   const e = E();
@@ -1136,7 +1145,7 @@ function lancer() {
     C = { mode: "guide", tour: 1, tours: g.tours, totaux: [0, 0], equipes: [moiG, luiG], noms: ["Toi", g.nom || "Dragons sauvages"], choix: [null, null], fini: false, sel: [null, null], historique: [], etage: 0, adv: null };
     ctxJeu.cacherInterface(true);
     D.orbite.auto = 0; viserArene();
-    ctxJeu.moteur.definirZone({ x: 0, y: 0.06, l: 1, h: window.innerWidth > 760 ? 0.58 : 0.5 });
+    ctxJeu.moteur.definirZone(C && C.mode === "boss" && window.innerWidth <= 760 ? { x: 0, y: 0.17, l: 1, h: 0.4 } : { x: 0, y: 0.06, l: 1, h: window.innerWidth > 760 ? 0.58 : 0.5 });
     Musique.jouer("combat");
     ui.innerHTML = "";
     const m = el("div", { class: "relais" }, el("div", {}, el("div", { class: "etiquette" }, g.titre || "Combat"), el("h2", {}, g.nom || "Dragons sauvages"), el("p", { class: "doux" }, g.texte || "")));
@@ -1180,9 +1189,10 @@ function lancer() {
   } else if (prep.mode === "boss") {
     // Le dragon-roi : un seul dragon géant, avec tous les PV qu'il lui reste cette semaine
     const B = boss();
-    const m = membreBot(B.id, B.niveau, 4);
-    m.pv = m.pvMax = Math.max(1, Math.round(B.pv)); m.nom = `${PAR_ID[B.id].nom} le Roi`;
-    lui = [m]; nomAdv = nomBoss();
+    motifRoi = motifDuCombat(Math.floor(B.semaine / 6048e5) * 3 + B.combats, B.dernierMotif);
+    changer(() => { B.dernierMotif = motifRoi.m; });
+    lui = [{ roi: true, id: "roi", niveau: B.niveau, stade: 4, pv: Math.max(1, Math.round(B.pv)), pvMax: B.max, postures: posturesRoi(B.niveau), element: motifRoi.ordre[0], nom: NOM_ROI, ul: false, armure: null }];
+    nomAdv = NOM_ROI;
   } else if (prep.mode === "sauvage") {
     const n = Math.max(1, Math.min(3, moi.length));
     const nv = et === "sauvage1" ? 1 : et === "sauvage2" ? 2 : Math.max(1, moyen - 2);
@@ -1201,6 +1211,7 @@ function lancer() {
   } else { lui = equipeBot(new Array(Math.max(3, moi.length)).fill(prep.niveauAmi), 4); nomAdv = "Joueur 2"; }
   C = { mode: prep.mode, tour: 1, totaux: [0, 0], equipes: [moi, lui], noms: ["Toi", nomAdv], choix: [null, null], fini: false, sel: [null, null], historique: [], etage: run ? run.etage : 0, adv: advLigue };
   if (prep.mode === "histoire") C.histoire = { ...prep.histoire };
+  if (prep.mode === "boss") C.roi = motifRoi;
   choisirDecor(prep.mode === "histoire" ? (C.histoire && etapeHistoire(C.histoire.q, C.histoire.s).final ? "boss" : "sauvage") : prep.mode, lui[0] && lui[0].element);
   if (prep.mode === "ligne") {
     C.hote = L.hote;
@@ -1210,7 +1221,7 @@ function lancer() {
   ctxJeu.cacherInterface(true);
   D.orbite.auto = 0;
   viserArene();
-  ctxJeu.moteur.definirZone({ x: 0, y: 0.06, l: 1, h: window.innerWidth > 760 ? 0.58 : 0.5 });
+  ctxJeu.moteur.definirZone(C && C.mode === "boss" && window.innerWidth <= 760 ? { x: 0, y: 0.17, l: 1, h: 0.4 } : { x: 0, y: 0.06, l: 1, h: window.innerWidth > 760 ? 0.58 : 0.5 });
   Musique.jouer(prep.mode === "tour" ? "tour" : "combat");
   ui.innerHTML = "";
   if (prep.mode !== "ami") {
@@ -1236,9 +1247,9 @@ function lancer() {
 
 // ---------- Déroulement d'un tour ----------
 const etroit = () => window.innerWidth / window.innerHeight < 0.8;
-function viserArene() { D.orbite.viser(new T.Vector3(0, 0.5, -0.5), etroit() ? 12.5 : 8.6, etroit() ? 0.24 : 0.5, 1.0); }
+function viserArene() { if (C && C.mode === "boss") { D.orbite.max = 24; D.orbite.viser(new T.Vector3(0, 1.75, -1.6), etroit() ? 17.5 : 13, etroit() ? 0.2 : 0.45, 1.3); return; } D.orbite.max = 16; D.orbite.viser(new T.Vector3(0, 0.5, -0.5), etroit() ? 12.5 : 8.6, etroit() ? 0.24 : 0.5, 1.0); }
 // Pendant une attaque, la caméra se place derrière l'attaquant
-function viserPhase(k) { const haut = D.cotes.some((c) => c && c.vol) ? 1.2 : 0.6; D.orbite.viser(new T.Vector3(0, haut, k === 0 ? -0.7 : 0.7), etroit() ? 12 : 8.4, k === 0 ? (etroit() ? 0.3 : 0.6) : Math.PI - (etroit() ? 0.3 : 0.6), 1.02); }
+function viserPhase(k) { if (C && C.mode === "boss") { D.orbite.viser(new T.Vector3(0, 1.75, k === 0 ? -2 : -1), etroit() ? (k === 0 ? 15.5 : 17.5) : 12.5, k === 0 ? (etroit() ? 0.32 : 0.6) : etroit() ? -0.3 : -0.55, 1.3); return; } const haut = D.cotes.some((c) => c && c.vol) ? 1.2 : 0.6; D.orbite.viser(new T.Vector3(0, haut, k === 0 ? -0.7 : 0.7), etroit() ? 12 : 8.4, k === 0 ? (etroit() ? 0.3 : 0.6) : Math.PI - (etroit() ? 0.3 : 0.6), 1.02); }
 let chronoInt = null;
 function debutTour() {
   if (!C || C.fini) return;
@@ -1248,16 +1259,21 @@ function debutTour() {
   C.choix = [null, null];
   C.dernierChoix = null;
   viserArene();
-  if (C.mode === "bot" || C.mode === "sauvage" || C.mode === "tour" || C.mode === "guide" || C.mode === "boss" || C.mode === "histoire") C.choix[1] = choixOrdinateur(C.equipes[1], C.equipes[0], C.mode === "sauvage" || C.mode === "guide" ? 0.45 : C.mode === "boss" ? 0.2 : C.mode === "histoire" ? (C.histoire && etapeHistoire(C.histoire.q, C.histoire.s).final ? 0.02 : Math.max(0.05, 0.32 - 0.06 * (C.histoire ? C.histoire.q : 0))) : C.mode === "tour" ? Math.max(0, 0.5 - C.etage * 0.024) : C.adv ? difficulte(C.adv.t).hasard : 0.12);
+  if (C.mode === "boss") {
+    // Morgrath prépare son prochain élément en secret : il ne se montre qu'au moment de frapper
+    const roi = C.equipes[1][0], montre = roi.element;
+    C.roiProchain = elementSuivant(C.roi, C.dernierElementJoueur || null);
+    roi.element = C.roiProchain;
+    C.choix[1] = choixOrdinateur(C.equipes[1], C.equipes[0], 0.25);
+    roi.element = montre;
+  } else if (C.mode === "bot" || C.mode === "sauvage" || C.mode === "tour" || C.mode === "guide" || C.mode === "boss" || C.mode === "histoire") C.choix[1] = choixOrdinateur(C.equipes[1], C.equipes[0], C.mode === "sauvage" || C.mode === "guide" ? 0.45 : C.mode === "boss" ? 0.2 : C.mode === "histoire" ? (C.histoire && etapeHistoire(C.histoire.q, C.histoire.s).final ? 0.02 : Math.max(0.05, 0.32 - 0.06 * (C.histoire ? C.histoire.q : 0))) : C.mode === "tour" ? Math.max(0, 0.5 - C.etage * 0.024) : C.adv ? difficulte(C.adv.t).hasard : 0.12);
   if (!D.cotes[0]) { const m = C.equipes[0].find((x) => x.pv > 0); placerDragon(0, m); }
   if (!D.cotes[1]) { const m = C.equipes[1].find((x) => x.pv > 0); placerDragon(1, m); }
   rendreChoix(0);
 }
 
 function rendreHaut() {
-  // Le bouton d'arrêt de l'auto suit l'affichage du haut : il est donc là à tout moment du combat
-  setTimeout(() => { if (!C || C.fini || !ui) { ui && ui.querySelector(".cb-stop-auto")?.remove(); return; } const x = ui.querySelector(".cb-stop-auto"); if (x) x.remove(); if (modeChoix() === "auto" || !ui.querySelector(".cb-bas")) ui.append(boutonAuto()); }, 0);
-  const h = el("div", { class: "cb-haut" });
+  const h = el("div", { class: "cb-haut" + (C.mode === "boss" ? " boss" : "") });
   // Pendant le choix, on voit le dragon que tu as sélectionné ; celui d'en face reste secret jusqu'au coup
   const enChoix = !!(C.choix && !C.choix[0] && C.mode !== "ami");
   const cote = (i) => {
@@ -1270,7 +1286,16 @@ function rendreHaut() {
       el("div", { class: "degats" }, `${Math.round(C.totaux[i])} dégâts`),
       el("div", { class: "eq-logos" }, C.equipes[i].map((m) => el("span", { class: `m ${m.pv <= 0 ? "ko" : ""} ${m === actif ? "ici" : ""}`, title: `${m.nom} ${Math.max(0, Math.round(m.pv))}/${m.pvMax}` }, logo(m.element, 14), el("i", {}, el("u", { style: { width: `${Math.max(0, Math.min(100, (m.pv / m.pvMax) * 100))}%` } }))))));
   };
-  h.append(cote(0), el("div", { class: "tour panneau" }, el("span", { class: "etiquette" }, "Tour"), el("b", {}, `${Math.min(C.tour, C.tours || TOURS)} / ${C.tours || TOURS}`), el("span", { class: "chrono", id: "chrono" }, "")), cote(1));
+  // Le dragon-roi : sa barre de vie entière, ses paliers et les éléments déjà vus
+  if (C.mode === "boss") {
+    const r = C.equipes[1][0], pv = Math.max(0, r.pv), k = pv / r.pvMax;
+    const vus = C.roi.historique;
+    h.append(el("div", { class: "roi-barre panneau", style: { "--el": ELEMENTS[r.element].couleur } },
+      el("div", { class: "roi-tete" }, logo(r.element, 26), el("b", {}, NOM_ROI), el("span", { class: "doux" }, `niv. ${r.niveau}`), el("span", { class: "num" }, `${Math.round(pv).toLocaleString("fr-FR")} / ${r.pvMax.toLocaleString("fr-FR")}`)),
+      el("div", { class: "roi-vie" }, el("i", { style: { width: `${k * 100}%` } }), ...PALIERS.slice(0, 3).map((p) => el("u", { style: { left: `${(1 - p.k) * 100}%` } }))),
+      el("div", { class: "roi-motif" }, el("span", {}, "Ses éléments :"), ...vus.slice(-9).map((x) => logo(x, 17)), el("span", { class: "quest" }, "?"))));
+  }
+  h.append(cote(0), el("div", { class: "tour-col" }, el("div", { class: "tour panneau" }, el("span", { class: "etiquette" }, "Tour"), el("b", {}, `${Math.min(C.tour, C.tours || TOURS)} / ${C.tours || TOURS}`), el("span", { class: "chrono", id: "chrono" }, "")), C.fini ? null : boutonAuto()), ...(C.mode === "boss" ? [] : [cote(1)]));
   return h;
 }
 
@@ -1548,6 +1573,13 @@ async function reveler() {
   ui.append(rendreHaut());
   const [a, b] = C.choix;
   const jeton = C;
+  if (C.mode === "boss") {
+    const roi = C.equipes[1][0], avant = roi.element;
+    roi.element = C.roiProchain; C.roi.historique.push(C.roiProchain); C.dernierElementJoueur = a.m.element;
+    const cr = D.cotes[1];
+    if (cr && cr.rig.changerElement) { cr.rig.changerElement(roi.element); marquer(1, roi.element, cr.support.position.z, 2.1); cr.anim.jouer("rugir"); if (avant !== roi.element) { Son.crier(roi.element, 1); D.flash.color.set(ELEMENTS[roi.element].couleur); D.flash.position.set(0, 3, -3); D.flash.intensity = 5; D.secousse = Math.max(D.secousse, 0.5); } }
+    const hr = ui.querySelector(".cb-haut"); if (hr) hr.replaceWith(rendreHaut());
+  }
   placerDragon(0, a.m);
   placerDragon(1, b.m);
   const annonce = el("div", { class: "annonce" }, el("span", { style: { color: ELEMENTS[a.m.element].couleur } }, logo(a.m.element, 44), " ", a.p.nom), el("span", { class: "doux", style: { fontSize: "0.5em", display: "block" } }, "contre"), el("span", { style: { color: ELEMENTS[b.m.element].couleur } }, b.p.nom, " ", logo(b.m.element, 44)));
@@ -1862,6 +1894,7 @@ function finCombatInterne(raison) {
   ui.innerHTML = "";
   ui.append(rendreHaut());
   const titre = C.mode === "tour" ? (C.finTour === "sommet" ? "Sommet de la tour atteint !" : C.finTour === "suite" ? `Étage ${C.etage} conquis !` : `Chute à l'étage ${C.etage}`)
+    : C.mode === "boss" ? (C.equipes[1][0].pv <= 0 ? `${NOM_ROI} est vaincu !` : "L'assaut est terminé")
     : C.mode === "ami" ? (victoire ? "Le joueur 1 gagne" : resultat === "nul" ? "Égalité" : "Le joueur 2 gagne") : (victoire ? "Victoire" : resultat === "nul" ? "Égalité" : "Défaite");
   const contenu = el("div", { style: { display: "grid", gap: "10px" } },
     forfait ? el("p", { style: { margin: 0 } }, `${C.noms[1]} ${raison === "abandon" ? "a abandonné" : "a quitté la partie"}.`) : null,

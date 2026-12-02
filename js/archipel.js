@@ -11,7 +11,7 @@ import { mat, mesh, cone, rng } from "./outils3d.js";
 import { E, maintenant } from "./etat.js";
 import { el, styles } from "./ui.js";
 import { Son, Musique } from "./son.js";
-import { boss } from "./boss.js";
+import { construireRoi, AnimRoi } from "./roi.js";
 
 const T = window.THREE;
 const etroit = () => window.innerWidth / window.innerHeight < 0.8;
@@ -245,10 +245,10 @@ function volcan() {
   // Le dragon-roi endormi dans le cratère
   let roi = null, an = null;
   try {
-    roi = construireDragon(boss().id, 4, {});
-    roi.racine.scale.setScalar(1.9 / Math.max(roi.taille.x, roi.taille.z, roi.taille.y));
-    roi.racine.position.y = 0.05; g.add(roi.racine);
-    an = new Animateur(roi); an.jouer("dormir");
+    roi = construireRoi(["feu", "glace", "eau"][Math.floor(Date.now() / 864e5) % 3]);
+    roi.racine.scale.setScalar(2.1 / roi.taille.y);
+    roi.racine.position.y = -0.25; g.add(roi.racine);
+    an = new AnimRoi(roi);
   } catch (e) { /* */ }
   const fumee = [];
   for (let i = 0; i < 6; i++) { const p = new T.Mesh(new T.IcosahedronGeometry(0.2, 0), new T.MeshBasicMaterial({ color: 0x5a4a48, transparent: true, opacity: 0.5, depthWrite: false })); g.add(p); fumee.push(p); }

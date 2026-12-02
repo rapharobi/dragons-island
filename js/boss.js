@@ -1,11 +1,11 @@
-// Le dragon-roi de la semaine : un dragon géant se réveille chaque lundi dans le volcan du sud.
+// Morgrath, le dragon-roi à trois têtes : il se réveille chaque lundi dans le volcan du sud, plus fort à chaque fois.
 // Sa barre de vie est partagée sur toute la semaine : chaque combat lui en retire. Des paliers de
 // récompenses tombent à 25 %, 50 %, 75 % et 100 %.
 import { E, changer, maintenant } from "./etat.js";
-import { PAR_ID, fmtDuree } from "./regles.js";
+import { fmtDuree } from "./regles.js";
+import { NOM_ROI } from "./roi.js";
 import { el, styles, barre, icone } from "./ui.js";
 
-const ROIS = ["fournaise", "blizzar", "vorasque", "solarion", "crysalis", "marenith"];
 const JOUR = 864e5;
 export const PALIERS = [
   { k: 0.25, texte: "25 gemmes", donner: (r) => { r.gemmes = (r.gemmes || 0) + 25; } },
@@ -32,15 +32,16 @@ export function semaine() {
 export function boss() {
   const e = E(), s = semaine();
   if (!e.boss || e.boss.semaine !== s) {
-    const id = ROIS[Math.floor(s / (7 * JOUR)) % ROIS.length];
     const meilleur = e.dragons.reduce((m, d) => Math.max(m, d.niveau), 1);
     const niveau = Math.min(20, meilleur + 3);
-    const max = 2400 + niveau * 380;
-    e.boss = { semaine: s, id, niveau, max, pv: max, paliers: [], combats: 0, tues: (e.boss && e.boss.tues) || 0 };
+    // Il revient chaque semaine plus coriace : +12 % de vie par victoire déjà remportée
+    const tues = (e.boss && e.boss.tues) || 0;
+    const max = Math.round((1800 + niveau * 280) * (1 + 0.12 * Math.min(25, tues)));
+    e.boss = { semaine: s, niveau, max, pv: max, paliers: [], combats: 0, tues, dernierMotif: (e.boss && e.boss.dernierMotif) ?? -1 };
   }
   return e.boss;
 }
-export const nomBoss = () => `${PAR_ID[boss().id].nom}, le dragon-roi`;
+export const nomBoss = () => `${NOM_ROI}, le dragon-roi`;
 export function resteSemaine() { return semaine() + 7 * JOUR - maintenant(); }
 // Inflige des dégâts au dragon-roi ; renvoie les récompenses débloquées
 export function infliger(n) {
@@ -60,10 +61,11 @@ export function blocBoss(lancer) {
   const b = el("div", { class: "bs" },
     el("div", { class: "bs-tete" }, el("b", {}, nomBoss()), el("span", { class: "num doux" }, `niv. ${B.niveau}`)),
     barre(B.pv, B.max, "pv"),
-    el("div", { class: "doux", style: { fontSize: "12px" } }, B.pv > 0 ? `${B.pv.toLocaleString("fr-FR")} / ${B.max.toLocaleString("fr-FR")} PV · il repart dans ${fmtDuree(resteSemaine())} · ${B.combats} combat${B.combats > 1 ? "s" : ""} cette semaine` : "Abattu cette semaine ! Un nouveau dragon-roi se réveille lundi."));
+    el("div", { class: "doux", style: { fontSize: "12px" } }, B.pv > 0 ? `${B.pv.toLocaleString("fr-FR")} / ${B.max.toLocaleString("fr-FR")} PV · il repart dans ${fmtDuree(resteSemaine())} · ${B.combats} combat${B.combats > 1 ? "s" : ""} cette semaine` : `Abattu cette semaine ! ${NOM_ROI} se relèvera lundi, plus fort.`));
   const pal = el("div", { class: "bs-pal" });
   PALIERS.forEach((p, i) => pal.append(el("div", { class: B.paliers.includes(i) ? "ok" : "" }, el("span", {}, `${B.paliers.includes(i) ? "✓" : "○"} ${Math.round(p.k * 100)} %`), el("span", {}, p.texte))));
   b.append(pal);
+  b.append(el("p", { class: "doux", style: { margin: 0, fontSize: "12px" } }, "Il a trois têtes et change d'élément à chaque tour, selon un motif différent à chaque combat. Observe, devine, frappe avec l'élément qui le bat."));
   if (B.pv > 0) b.append(el("button", { class: "btn principal", onclick: lancer }, `Affronter le dragon-roi (${Math.round(fait * 100)} % abattu)`));
   return b;
 }
