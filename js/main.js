@@ -1,8 +1,9 @@
 // Démarrage du jeu : chargement de la partie, écran titre, navigation entre les écrans.
-import { charger, E, surChangement, mettreAJour, energie } from "./etat.js";
+import { charger, E, surChangement, mettreAJour, energie, energieMax, capacite, plein, surPlein, changer } from "./etat.js";
 import { Moteur } from "./scene.js";
 import { enregistrerElements } from "./modele.js";
-import { DRAGONS, ENERGIE_MAX, MATERIAUX } from "./regles.js";
+import { DRAGONS, MATERIAUX } from "./regles.js";
+import { niveauMage, ouvrirMage, verifierMage } from "./mage.js";
 import { initAudio, Musique, reglerVolumes, Son } from "./son.js";
 import { el, icone, toast, modale } from "./ui.js";
 import { ecranAccueil } from "./portail.js";
@@ -118,14 +119,15 @@ const USAGES = {
 function infoRessource(k) {
   const e = E();
   const [nom, usage, obtenir] = USAGES[k] || [k, ""];
-  const qte = k === "energie" ? `${energie()} / ${ENERGIE_MAX}` : (e.ressources[k] || 0).toLocaleString("fr-FR");
+  const qte = k === "energie" ? `${energie()} / ${energieMax()}` : (e.ressources[k] || 0).toLocaleString("fr-FR") + (k === "gemmes" ? "" : ` / ${capacite(k)}`);
   const comment = obtenir || (MATERIAUX[k] ? MATERIAUX[k].desc : "");
   modale({
     titre: nom,
     contenu: el("div", { class: "info-res" },
       el("div", { class: "info-res-tete" }, icone(k), el("b", { class: "num" }, qte)),
       el("div", {}, el("div", { class: "etiquette" }, "À quoi ça sert"), el("p", {}, usage)),
-      comment ? el("div", {}, el("div", { class: "etiquette" }, "Comment l'obtenir"), el("p", {}, comment)) : null),
+      comment ? el("div", {}, el("div", { class: "etiquette" }, "Comment l'obtenir"), el("p", {}, comment)) : null,
+      k !== "energie" && k !== "gemmes" ? el("p", { class: "doux" }, plein(k) ? "Tes entrepôts sont pleins : construis-en ou améliore-les pour en garder plus." : `Tes entrepôts peuvent en garder ${capacite(k)}.`) : null),
     boutons: [{ texte: "Fermer" }, { texte: k === "gemmes" ? "Acheter des gemmes" : "En acheter à la boutique", classe: "principal", action: () => ctx.aller("boutique", { voir: k }) }],
   });
 }
@@ -144,9 +146,10 @@ function majHud() {
   hud.append(
     el("div", { class: "logo" }, "Dragon World", el("small", {}, "bêta 0.12")),
     el("div", { class: "ressources" },
-      el("span", { class: "puce energie", "data-res": "energie", title: "Énergie : se recharge de 1 par heure", role: "button", onclick: () => { Son.clic(); infoRessource("energie"); } }, icone("energie"), el("span", { class: "jauge" }, el("i", { style: { width: (en / ENERGIE_MAX) * 100 + "%" } })), `${en}`),
+      e.tuto.etape === "fini" && el("span", { class: "puce mage", title: "Ton niveau de mage", role: "button", onclick: () => { Son.clic(); ouvrirMage(); } }, el("b", {}, niveauMage()), el("span", {}, "Mage")),
+      el("span", { class: "puce energie", "data-res": "energie", title: "Énergie : se recharge de 1 par heure", role: "button", onclick: () => { Son.clic(); infoRessource("energie"); } }, icone("energie"), el("span", { class: "jauge" }, el("i", { style: { width: (en / energieMax()) * 100 + "%" } })), `${en}`),
       vue("gemmes") && el("span", { class: "puce gemmes", "data-res": "gemmes", title: "Gemmes : touche pour ouvrir la boutique", role: "button", style: { pointerEvents: "auto", cursor: "pointer" }, onclick: () => { Son.clic(); ctx.aller("boutique"); } }, icone("gemmes"), `${(r.gemmes || 0).toLocaleString("fr-FR")}`),
-      ...PUCES.filter(([k]) => vue(k)).map(([k, titre]) => el("span", { class: "puce", "data-res": k, title: titre, role: "button", onclick: () => { Son.clic(); infoRessource(k); } }, icone(k), `${r[k] || 0}`)),
+      ...PUCES.filter(([k]) => vue(k)).map(([k, titre]) => el("span", { class: "puce" + (plein(k) ? " pleine" : ""), "data-res": k, title: titre, role: "button", onclick: () => { Son.clic(); infoRessource(k); } }, icone(k), `${r[k] || 0}`)),
     ),
   );
   // Ce qui a changé depuis la dernière fois : un « +12 » jaillit à côté de la ressource
@@ -187,6 +190,9 @@ async function demarrer() {
     if (source === "compte" && ctx.ecran && !document.querySelector(".accueil") && ctx.ecran !== "combat") { ctx.cacherInterface(false); ctx.aller(ctx.ecran); }
   });
   setInterval(majHud, 1000);
+  // Entrepôts pleins : on prévient (une fois toutes les 20 s au plus)
+  let dernierPlein = 0;
+  surPlein((perdu) => { if (Date.now() - dernierPlein < 20000) return; dernierPlein = Date.now(); toast(`Entrepôts pleins : ${Object.keys(perdu).map((k) => (MATERIAUX[k] ? MATERIAUX[k].nom : k).toLowerCase()).join(", ")}. Améliore-les pour en garder plus.`, "mal"); });
   // L'histoire reprend de temps en temps, et le chantier du couvoir prévient quand il est fini
   setInterval(() => {
     verifierRecits(ctx);
@@ -205,6 +211,7 @@ async function demarrer() {
     // Fin de la réparation du couvoir : la cinématique se joue sur les îles
     if (E().cineReparation && ctx.ecran === "iles" && document.getElementById("modale").hidden) { E().cineReparation = false; Iles.cinematiqueReparation(() => signaler("reparation_finie")); }
     verifierExpedition();
+    if (ctx.ecran === "iles" && document.getElementById("modale").hidden && !document.querySelector(".histoire") && !document.body.classList.contains("en-bataille")) verifierMage();
     if (E().chantierFini) { delete E().chantierFini; toast("Le chantier du couvoir est terminé !", "bon"); }
   }, 2000);
   // Écran d'accueil : le portail magique (sans les îles derrière)

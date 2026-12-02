@@ -20,6 +20,7 @@ import { el, styles, toast, barre, recette, icone } from "./ui.js";
 import { Son, Musique } from "./son.js";
 import { GENOMES } from "./genomes.js";
 import { attacher as attacherPortrait } from "./portraits.js";
+import { blocNid, etatNid, soucis, pastillesSoucis } from "./nids.js";
 import { signaler, afficher as afficherTuto } from "./tuto.js";
 
 const T = window.THREE;
@@ -1106,11 +1107,11 @@ export function focaliser(elx, rapproche = true) {
 let calqueEtiq = null;
 const etiquettes = new Map();
 function majEtiquettes() {
-  if (!calqueEtiq || !D.focus || D.focus === "tout" || D.focus === "centre" || ctxJeu.moteur.decor !== D) { if (calqueEtiq) calqueEtiq.hidden = true; return; }
+  if (!calqueEtiq || !D.focus || ctxJeu.moteur.decor !== D) { if (calqueEtiq) calqueEtiq.hidden = true; return; }
   calqueEtiq.hidden = false;
   const vus = new Set();
   const v = new T.Vector3();
-  const loin = D.orbite.dist > 34;
+  const loin = D.orbite.dist > 34 || D.focus === "tout" || D.focus === "centre";
   for (const [uid, info] of D.dragons) {
     info.proche = info.element === D.focus && !loin;
     if (!info.proche) continue;
@@ -1120,9 +1121,11 @@ function majEtiquettes() {
     if (!lab) { lab = el("div", { class: "etiq" }); calqueEtiq.append(lab); etiquettes.set(uid, lab); lab.dataset.k = ""; }
     const enRecolte = info.etat === "recolte" && info.recolte;
     const humeur = info.ko ? "ko" : d.chantier ? "chantier" : d.expedition ? "expedition" : nage(info) && (info.etat === "pause" || info.etat === "nage") ? (info.habitat === "fond" ? "plonge" : "nage") : info.etat;
-    const k = `${d.niveau}|${d.pv}|${evolutionBloquee(d)}|${attendPercee(d)}|${humeur}|${enRecolte ? Math.ceil(info.recolte.duree - info.recolte.t) : ""}`;
+    const malEtre = soucis(d);
+    const k = `${d.niveau}|${d.pv}|${malEtre.map((x) => x[1])}|${attendPercee(d)}|${humeur}|${enRecolte ? Math.ceil(info.recolte.duree - info.recolte.t) : ""}`;
     if (lab.dataset.k !== k) {
       lab.dataset.k = k; lab.innerHTML = "";
+      if (malEtre.length) lab.append(el("span", { class: "soucis" }, ...pastillesSoucis(d)));
       lab.className = "etiq" + (evolutionBloquee(d) || attendPercee(d) ? " alerte" : "");
       lab.append(el("b", {}, `${PAR_ID[d.id].nom} `, el("span", { class: "doux num" }, `Nv ${d.niveau}`)), barre(d.pv, pvMax(d), "pv"),
         enRecolte ? el("span", { class: "recolte" }, `Récolte… ${Math.ceil(info.recolte.duree - info.recolte.t)} s`) : el("span", { class: "humeur" }, HUMEURS[humeur] || ""),
@@ -1135,6 +1138,27 @@ function majEtiquettes() {
     lab.hidden = !p.devant;
   }
   for (const [uid, lab] of etiquettes) if (!vus.has(uid)) { lab.remove(); etiquettes.delete(uid); }
+  majPetitsSoucis(vus, v);
+}
+// De loin (ou sur une autre île), seul le petit signe reste au-dessus des dragons qui ne vont pas bien
+const petitsSoucis = new Map();
+function majPetitsSoucis(deja, v) {
+  const vus = new Set();
+  for (const [uid, info] of D.dragons) {
+    if (deja.has(uid) || !ileVisible(info.element)) continue;
+    if (D.focus !== "tout" && D.focus !== "centre" && info.element !== D.focus) continue;
+    const l = soucis(info.d);
+    if (!l.length) continue;
+    vus.add(uid);
+    let lab = petitsSoucis.get(uid);
+    const k = l.map((x) => x[1]).join("|");
+    if (!lab || !lab.isConnected) { lab = el("div", { class: "etiq mini" }); calqueEtiq.append(lab); petitsSoucis.set(uid, lab); lab.dataset.k = ""; }
+    if (lab.dataset.k !== k) { lab.dataset.k = k; lab.innerHTML = ""; lab.append(el("span", { class: "soucis" }, pastillesSoucis(info.d)[0])); }
+    info.mobile.getWorldPosition(v); v.y += info.hauteur + 0.5;
+    const p = versEcran(v, D.camera);
+    lab.style.left = p.x + "px"; lab.style.top = p.y + "px"; lab.hidden = !p.devant;
+  }
+  for (const [uid, lab] of petitsSoucis) if (!vus.has(uid)) { lab.remove(); petitsSoucis.delete(uid); }
 }
 
 // ---------- Écran ----------
@@ -1798,6 +1822,10 @@ function ficheDragon(d) {
   if (auPlafond(d)) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, `Niveau ${d.niveau} : c'est le maximum avec une île Mère de niveau ${e.oeufs.couvoir.niveau + 1}. Améliore l'île Mère pour qu'il continue à grandir. Son XP n'est pas perdue : elle est gardée en réserve${d.xpReserve ? ` (${Math.floor(d.xpReserve)} XP)` : ""}.`));
   if (d.pv <= 0) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, "K.O. : nourris-le pour qu'il puisse combattre à nouveau."));
   const cleEl = SOURCES[src.element].nourriture;
+  // Pas de nid, ou nid trop petit : c'est la première chose qu'on voit, avec le bouton pour le construire
+  const n0 = etatNid(d);
+  const optsNid = { deplacer: () => demarrerPlacement(d), allerVoir: (lieu) => { if (lieu === "combat") ctxJeu.aller("combat"); else { fermerFiche(); focaliser(lieu); } }, apres: () => { synchroniser(); ficheDragon(d); signaler("nid"); } };
+  if (n0.besoin) f.append(blocNid(d, { ...optsNid, deplacer: null }));
   if (attendPercee(d)) f.append(el("div", { class: "alerte", style: { marginTop: "10px" } }, `Sa barre d'expérience est pleine. Au-delà du niveau ${NIVEAU_PERCEE}, donne-lui des ${MATERIAUX[cleEl].nom.toLowerCase()} pour qu'il monte de niveau.`));
   f.append(el("div", { class: "bloc" },
     el("div", { class: "etiquette" }, "Repas"),
@@ -1825,25 +1853,7 @@ function ficheDragon(d) {
     el("div", { class: "etiquette" }, `Caractère : ${car.nom}`),
     el("div", { class: "info" }, car.desc),
     el("div", { class: "actions" }, ...inter.map(([k, n]) => el("button", { class: "btn petit", onclick: () => interagir(d, k) }, n)))));
-  const nidBloc = el("div", { class: "bloc" }, el("div", { class: "etiquette" }, `Nid : ${NIDS[d.nid].nom}`), el("div", { class: "info" }, NIDS[d.nid].desc), el("div", { class: "info" }, `Habitat : ${NOMS_HABITAT[hab]}.`));
-  if (evolutionBloquee(d)) nidBloc.append(el("div", { class: "alerte" }, `${src.nom} est prêt à devenir ${nomStade(stVoulu)}, mais son nid est trop petit.`));
-  const actionsNid = el("div", { class: "actions" });
-  if (d.nid < 3) {
-    const rec = recetteNid(d.nid + 1, src.element);
-    nidBloc.append(el("div", { style: { fontSize: "12px" } }, `${d.nid === 0 ? "Construire" : "Améliorer en"} : ${NIDS[d.nid + 1].nom}`), recette(rec, e.ressources, energie()));
-    actionsNid.append(el("button", { class: "btn petit" + (assez(rec) ? " principal" : ""), disabled: !assez(rec), onclick: () => {
-      let ok = false;
-      changer(() => { ok = payer(rec); if (ok) { d.nid += 1; noter(`${NIDS[d.nid].nom} construit pour ${src.nom}.`); } });
-      if (!ok) return;
-      Son.recolte("bois");
-      const evol = stadeEffectif(d) > st;
-      toast(evol ? `${src.nom} évolue : ${nomStade(stadeEffectif(d))} !` : `${NIDS[d.nid].nom} construit.`, "bon");
-      synchroniser(); ficheDragon(d); signaler("nid");
-    } }, d.nid === 0 ? "Construire le nid" : "Améliorer le nid"));
-  }
-  actionsNid.append(el("button", { class: "btn petit", onclick: () => demarrerPlacement(d) }, "Déplacer le nid"));
-  nidBloc.append(actionsNid);
-  f.append(nidBloc);
+  f.append(el("div", { class: "bloc" }, el("div", { class: "etiquette" }, "Nid"), n0.besoin ? el("div", { class: "info" }, `Habitat : ${NOMS_HABITAT[hab]}.`) : blocNid(d, optsNid), n0.besoin ? el("div", { class: "actions" }, el("button", { class: "btn petit", onclick: () => demarrerPlacement(d) }, "Déplacer le nid")) : el("div", { class: "info" }, `Habitat : ${NOMS_HABITAT[hab]}.`)));
   const robe = el("div", { class: "bloc" }, el("div", { class: "etiquette" }, "Robe"));
   if (d.ulPossede) {
     robe.append(el("div", { class: "actions" },

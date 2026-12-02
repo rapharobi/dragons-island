@@ -147,11 +147,10 @@ export const COUVOIR = [
 // Pour passer au niveau suivant (index = niveau visé) : assez de dragons, assez forts, des ressources, et du temps de chantier
 export const CHANTIER_COUVOIR = [
   null,
-  // Il faut seulement assez de dragons (peu importe leur niveau), des ressources et un chantier de plus en plus long
-  { dragons: 5, haut: 1, nbHaut: 0, tous: 1, recette: { brindilles: 40, pierres: 40 }, heures: 6 },
-  { dragons: 8, haut: 1, nbHaut: 0, tous: 1, recette: { brindilles: 150, pierres: 150, obsidienne: 15, givrite: 15, corail: 15 }, heures: 10 },
-  { dragons: 11, haut: 1, nbHaut: 0, tous: 1, recette: { brindilles: 350, pierres: 350, obsidienne: 40, givrite: 40, corail: 40 }, heures: 16 },
-  { dragons: 14, haut: 1, nbHaut: 0, tous: 1, recette: { brindilles: 700, pierres: 700, obsidienne: 90, givrite: 90, corail: 90, coeurs: 2 }, heures: 24 },
+  { dragons: 5, haut: 1, nbHaut: 0, recette: { brindilles: 40, pierres: 40 }, heures: 6 },
+  { dragons: 7, haut: 5, nbHaut: 7, recette: { brindilles: 150, pierres: 150, obsidienne: 15, givrite: 15, corail: 15 }, heures: 10 },
+  { dragons: 7, haut: 7, nbHaut: 7, batiments: 3, recette: { brindilles: 500, pierres: 500, obsidienne: 50, givrite: 50, corail: 50 }, heures: 16 },
+  { dragons: 10, haut: 12, nbHaut: 10, batiments: 4, recette: { brindilles: 1000, pierres: 1000, obsidienne: 120, givrite: 120, corail: 120, coeurs: 2 }, heures: 24 },
 ];
 export const niveauMaxDragon = (couvoirNiveau) => (COUVOIR[couvoirNiveau] || COUVOIR[0]).nivMax;
 export const CHANCE_OEUF_JOUR = 0.1;

@@ -4,7 +4,7 @@ import { Animateur } from "./anim.js";
 import { ciel, eclairage, Orbite } from "./scene.js";
 import { construireCouvoir, construireOeuf } from "./monde.js";
 import { mat, mesh, bloc } from "./outils3d.js";
-import { E, changer, choisirOeuf, avancement, tempsRestant, eclore, defCouvoir, maintenant, elementComplet, nouveauDragon, demarrerMinuteur, payer, assez, energie, noter, livreComplet, chaufferOeuf, braisesPourFinir, manqueChantier, dureeChantier, finirChantier } from "./etat.js";
+import { E, changer, choisirOeuf, avancement, tempsRestant, eclore, defCouvoir, maintenant, elementComplet, nouveauDragon, demarrerMinuteur, payer, assez, energie, noter, livreComplet, chaufferOeuf, braisesPourFinir, manqueChantier, batimentsManquants, capacite, dureeChantier, finirChantier } from "./etat.js";
 import { PAR_ID, ELEMENTS, COUVOIR, RECETTE_COUVOIR, attenteOeuf, fmtDuree, STADES, CHANTIER_COUVOIR } from "./regles.js";
 import { el, styles, toast, modale, barre, recette, icone } from "./ui.js";
 import { signaler, apresPremierOeuf, enApprentissage, MENTOR, etape as etapeTuto } from "./tuto.js";
@@ -462,8 +462,10 @@ function blocChantier() {
   const ok = (v) => el("span", { style: { color: v ? "#8ee6a6" : "#ff9a9a" } }, v ? "✓ " : "✗ ");
   b.append(el("b", { style: { marginTop: "4px" } }, `Prochain niveau : ${COUVOIR[n].nom}`),
     el("div", { style: { fontSize: "12px", display: "grid", gap: "3px" } },
-      el("span", {}, ok(e.dragons.length >= c.dragons), `${c.dragons} dragons (${e.dragons.length})`),
-      c.nbHaut ? el("span", {}, ok(hauts >= c.nbHaut), `${c.nbHaut} dragon${c.nbHaut > 1 ? "s" : ""} au niveau ${c.haut} (${hauts})`) : null),
+      c.nbHaut ? null : el("span", {}, ok(e.dragons.length >= c.dragons), `${c.dragons} dragons (${e.dragons.length})`),
+      c.nbHaut ? el("span", {}, ok(hauts >= c.nbHaut), `${c.nbHaut} dragon${c.nbHaut > 1 ? "s" : ""} au niveau ${c.haut} (${Math.min(hauts, c.nbHaut)}/${c.nbHaut})`) : null,
+      c.batiments ? el("span", {}, ok(!batimentsManquants(c).length), `Chaque sorte de bâtiment au niveau ${c.batiments}${batimentsManquants(c).length ? ` (manque : ${batimentsManquants(c).join(", ")})` : ""}`) : null,
+      Math.max(...Object.entries(c.recette).filter(([k]) => k !== "gemmes").map(([, v]) => v)) > capacite("brindilles") ? el("span", {}, ok(false), `Entrepôts trop petits : ils gardent ${capacite("brindilles")} de chaque ressource. Construis ou améliore-les.`) : null),
     recette(c.recette, e.ressources, energie()));
   // Bâtisseurs : plus il y en a, plus le chantier va vite (ils ne combattent pas pendant ce temps)
   for (const u of [...batisseurs]) if (!e.dragons.some((d) => d.uid === u)) batisseurs.delete(u);

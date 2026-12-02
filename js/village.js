@@ -2,7 +2,7 @@
 // Hôtel du village (débloque et limite le reste), entrepôts (protègent et agrandissent les réserves),
 // fermes (verger, scierie, carrière : produisent toutes seules) et tours de défense (lave, givre, eau).
 // Des vagues de pillards attaquent : on les repousse en direct (on touche les ennemis) ou on laisse faire ses dragons.
-import { E, changer, maintenant, noter } from "./etat.js";
+import { E, changer, maintenant, noter, capacite, placeLibre, niveauxEntrepot, CAPACITE_NIVEAU } from "./etat.js";
 import { DRAGONS, PAR_ID, MATERIAUX, pvMax } from "./regles.js";
 import { POS_ILES, rayonBord, solIle, dansLEau, emplacements } from "./monde.js";
 import { mat, mesh, rng, cone } from "./outils3d.js";
@@ -12,6 +12,7 @@ import { el, styles, toast, modale, icone, barre } from "./ui.js";
 import { Son, Musique } from "./son.js";
 import { extensions, moteurIles, focaliser, souffler, particule, fermerFiche } from "./iles.js";
 import { signaler } from "./tuto.js";
+import { bonusMage } from "./mage.js";
 
 const T = window.THREE;
 const H = 3600e3;
@@ -21,7 +22,7 @@ const MAT_ILE = { feu: "obsidienne", glace: "givrite", eau: "corail" };
 // ---------- Règles ----------
 export const BATIMENTS = {
   hotel: { nom: "Hôtel du village", desc: "Le cœur du village. Son niveau fixe combien de bâtiments de chaque sorte tu peux construire, et jusqu'à quel niveau.", pv: 500, base: { brindilles: 40, pierres: 40 }, max: 5 },
-  entrepot: { nom: "Entrepôt", desc: "Agrandit les réserves des fermes de 50 % par niveau, et protège tes ressources quand des pillards gagnent.", pv: 260, base: { brindilles: 30, pierres: 25 } },
+  entrepot: { nom: "Entrepôt", desc: "Garde toutes tes ressources : chaque niveau permet d'en stocker 150 de plus de chaque sorte. Il agrandit aussi les réserves des fermes et protège tes biens des pillards.", pv: 260, base: { brindilles: 30, pierres: 25 } },
   verger: { nom: "Verger", desc: "Produit des rations toutes seules.", pv: 160, base: { brindilles: 25, pierres: 10 }, produit: "rations", parHeure: 4, stock: 30 },
   scierie: { nom: "Scierie", desc: "Produit des brindilles toutes seules.", pv: 160, base: { brindilles: 10, pierres: 25 }, produit: "brindilles", parHeure: 6, stock: 40 },
   carriere: { nom: "Carrière", desc: "Produit des pierres toutes seules.", pv: 180, base: { brindilles: 25, pierres: 10 }, produit: "pierres", parHeure: 5, stock: 40 },
@@ -37,9 +38,11 @@ function vil() { const e = E(); if (!e.village) e.village = { batiments: [], vag
 export function niveauHotel() { return E().oeufs.couvoir.niveau + 1; }
 function cout(type, niveau) {
   const b = BATIMENTS[type], c = {};
-  const k = type === "hotel" ? niveau * niveau : niveau;
-  for (const [r, v] of Object.entries(b.base)) c[r] = Math.round(v * k);
-  if (b.mat && niveau > 1) c[b.mat] = 4 * (niveau - 1);
+  // Chaque niveau coûte nettement plus que le précédent (× 1, 2,8, 5,2, 8, 11,2)
+  const k = type === "hotel" ? niveau * niveau : Math.pow(niveau, 1.5);
+  for (const [r, v] of Object.entries(b.base)) c[r] = Math.round(v * k / 5) * 5 || v;
+  if (b.mat && niveau > 1) c[b.mat] = Math.round(5 * Math.pow(niveau - 1, 1.4));
+  else if (niveau >= 4 && type !== "hotel") { c.obsidienne = 6 * (niveau - 3); c.givrite = 6 * (niveau - 3); c.corail = 6 * (niveau - 3); }
   if (type === "hotel" && niveau >= 3) { c.obsidienne = 5 * (niveau - 2); c.givrite = 5 * (niveau - 2); c.corail = 5 * (niveau - 2); }
   return c;
 }
@@ -57,7 +60,7 @@ function majProduction(b) {
   const t = maintenant();
   const max = d.stock * b.niveau * bonusEntrepot();
   const bonusFertile = E().fertilite && E().fertilite[b.ile] > t ? 1.5 : 1;
-  b.stock = Math.min(max, (b.stock || 0) + ((t - (b.maj || t)) / H) * d.parHeure * b.niveau * bonusFertile);
+  b.stock = Math.min(max, (b.stock || 0) + ((t - (b.maj || t)) / H) * d.parHeure * b.niveau * bonusFertile * bonusMage().fermes);
   b.maj = t;
 }
 function stockMax(b) { const d = BATIMENTS[b.type]; return d.stock * b.niveau * bonusEntrepot(); }
@@ -540,7 +543,7 @@ function ficheBatiment(uid) {
       el("button", { class: "btn principal petit", disabled: n < 1, onclick: () => recolter(b.uid) }, icone(d.produit), `Récolter ${n}`));
   }
   if (d.tour) contenu.push(el("p", { class: "info" }, `Dégâts ${Math.round(d.tour.degats * (1 + 0.35 * (b.niveau - 1)))} · portée ${d.tour.portee.toFixed(1)} · un tir toutes les ${d.tour.cadence.toFixed(1)} s.`));
-  if (b.type === "entrepot") contenu.push(el("p", { class: "info" }, `Tous tes entrepôts : réserves des fermes × ${bonusEntrepot().toFixed(1)}, ${Math.round(protection() * 100)} % de tes ressources protégées des pillards.`));
+  if (b.type === "entrepot") contenu.push(el("p", { class: "info" }, `Tu peux garder ${capacite("brindilles")} de chaque ressource (${150} + ${CAPACITE_NIVEAU} × ${niveauxEntrepot()} niveaux d'entrepôt). Réserves des fermes × ${bonusEntrepot().toFixed(1)}, ${Math.round(protection() * 100)} % de tes biens protégés des pillards.`));
   const nh = niveauHotel();
   const maxNiv = b.type === "hotel" ? d.max : nh;
   if (b.niveau < maxNiv) {
@@ -553,10 +556,10 @@ function ficheBatiment(uid) {
 }
 // Vider toutes les fermes d'un coup (en touchant l'icône au-dessus de n'importe laquelle)
 function recolterTout() {
-  const total = {};
-  changer((s) => { for (const b of s.village.batiments) { const d = BATIMENTS[b.type]; if (!d.produit) continue; majProduction(b); const n = Math.floor(b.stock); if (n < 1) continue; s.ressources[d.produit] = (s.ressources[d.produit] || 0) + n; b.stock -= n; total[d.produit] = (total[d.produit] || 0) + n; } });
+  const total = {}, pleins = new Set();
+  changer((s) => { for (const b of s.village.batiments) { const d = BATIMENTS[b.type]; if (!d.produit) continue; majProduction(b); const n = Math.min(Math.floor(b.stock), placeLibre(d.produit)); if (Math.floor(b.stock) >= 1 && n < 1) pleins.add(d.produit); if (n < 1) continue; s.ressources[d.produit] = (s.ressources[d.produit] || 0) + n; b.stock -= n; total[d.produit] = (total[d.produit] || 0) + n; } });
   const l = Object.entries(total);
-  if (!l.length) return;
+  if (!l.length) { if (pleins.size) { Son.erreur(); toast(`Entrepôts pleins : ${[...pleins].map((k) => MATERIAUX[k].nom.toLowerCase()).join(", ")}. Améliore-les pour garder plus.`, "mal"); } return; }
   Son.recolte("bois"); setTimeout(() => Son.recolte("pierre"), 120);
   for (const [, o] of V.objets) if (o.g.userData.bulle && o.g.userData.bulle.visible) { particule(o.g.parent, o.g.position.clone().add(new T.Vector3(0, 2.6, 0)), 0xf2b544, new T.Vector3(0, 2, 0), { vie: 0.8, taille: 1.4, e: true }); o.g.userData.bulle.visible = false; }
   toast(l.map(([k, n]) => `+${n} ${MATERIAUX[k].nom.toLowerCase()}`).join(" · "), "bon");
@@ -564,8 +567,8 @@ function recolterTout() {
 extensions.action.recolteTout = () => { if (V.bataille || V.amenager) return; recolterTout(); };
 function recolter(uid) {
   let n = 0, quoi = "";
-  changer((s) => { const b = s.village.batiments.find((x) => x.uid === uid); majProduction(b); n = Math.floor(b.stock); quoi = BATIMENTS[b.type].produit; s.ressources[quoi] = (s.ressources[quoi] || 0) + n; b.stock -= n; });
-  if (!n) return;
+  changer((s) => { const b = s.village.batiments.find((x) => x.uid === uid); majProduction(b); quoi = BATIMENTS[b.type].produit; n = Math.min(Math.floor(b.stock), placeLibre(quoi)); s.ressources[quoi] = (s.ressources[quoi] || 0) + n; b.stock -= n; });
+  if (!n) { Son.erreur(); toast("Entrepôts pleins : améliore-les pour garder plus de ressources.", "mal"); return; }
   Son.recolte(quoi === "pierres" ? "pierre" : "bois");
   toast(`+${n} ${MATERIAUX[quoi].nom.toLowerCase()}`, "bon");
   ficheBatiment(uid);

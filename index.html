@@ -50,6 +50,8 @@ h1, h2, h3, h4 { font-family: var(--titre); margin: 0; text-wrap: balance; lette
 .puce { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px 4px 6px; border-radius: 999px; background: var(--panneau); border: 1px solid var(--trait); font-family: var(--mono); font-size: 12px; white-space: nowrap; backdrop-filter: blur(8px); }
 .puce svg { width: 16px; height: 16px; flex: none; }
 .puce.energie { border-color: rgba(242, 181, 68, 0.4); }
+.puce.mage { border-color: rgba(255, 207, 106, .6); color: #ffe3a0; } .puce.mage b { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; background: radial-gradient(circle at 35% 28%, #fff4d0, #ffcf6a 55%, #c9702a); color: #1d1206; font-size: 11px; }
+.puce.pleine { border-color: rgba(255, 138, 106, .75); color: #ffb59a; }
 .puce.gemmes { border-color: rgba(190, 120, 255, .55); color: #e8d0ff; }
 .puce[role=button] { cursor: pointer; } .puce[role=button]:active { transform: scale(.95); }
 .info-res { display: grid; gap: 12px; } .info-res p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }

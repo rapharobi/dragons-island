@@ -69,7 +69,7 @@ function rendre() {
   const qte = el("input", { type: "number", min: 1, value: vue.qte, oninput: (ev) => { vue.qte = Math.max(1, Math.floor(+ev.target.value || 1)); } });
   const resSel = el("select", { onchange: (ev) => { vue.res = ev.target.value; } }, ...RES().map(([k, n]) => el("option", { value: k, selected: vue.res === k }, n)));
   const bouger = (signe) => {
-    changer((s) => { s.ressources[vue.res] = Math.max(0, (s.ressources[vue.res] || 0) + signe * vue.qte); });
+    changer((s) => { s.ressources[vue.res] = Math.max(0, (s.ressources[vue.res] || 0) + signe * vue.qte); }, { illimite: true });
     Son.achat(); toast(`${signe > 0 ? "+" : "−"}${vue.qte} ${RES().find((r) => r[0] === vue.res)[1].toLowerCase()} (${E().ressources[vue.res]})`, "bon");
   };
   p.append(el("div", { class: "pil-b" },

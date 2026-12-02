@@ -880,7 +880,7 @@ function equipeMiroir(dragons, bonus) {
 function recompensesTour(e, n, sommet) {
   const g = [];
   const r = e.ressources;
-  if (n > 0) { r.rations += 4 * n; r.brindilles += 3 * n; r.pierres += 3 * n; g.push(`+${4 * n} rations`, `+${3 * n} brindilles`, `+${3 * n} pierres`); }
+  if (n > 0) { r.rations += n; r.brindilles += 3 * n; r.pierres += 3 * n; g.push(`+${n} ration${n > 1 ? "s" : ""}`, `+${3 * n} brindilles`, `+${3 * n} pierres`); }
   let gem = (n >= 7 ? 30 : 0) + (n >= 14 ? 100 : 0) + (sommet ? 300 : 0);
   if (gem) { r.gemmes = (r.gemmes || 0) + gem; g.push(`+${gem} gemmes`); }
   if (sommet) {
@@ -1777,13 +1777,13 @@ function finCombatInterne(raison) {
       const r = e.ressources;
       if (C.mode === "sauvage") {
         const mats = ["obsidienne", "givrite", "corail"]; const mt = mats[Math.floor(Math.random() * 3)];
-        if (victoire) { r.rations += 6; r[mt] += 4; gains.push("+6 rations", `+4 ${mt}`); } else { r.rations += 4; gains.push("+4 rations"); }
+        if (victoire) { r.rations += 2; r[mt] += 4; gains.push("+2 rations", `+4 ${mt}`); } else { r.rations += 1; gains.push("+1 ration"); }
       } else if (victoire) {
-        r.coeurs += 1; r.rations += 10;
+        r.coeurs += 1; r.rations += 2;
         const mats = ["obsidienne", "givrite", "corail"]; const mt = mats[Math.floor(Math.random() * 3)]; const q = 3 + Math.floor(Math.random() * 3);
         r[mt] += q;
-        gains.push("+1 cœur de dragon", "+10 rations", `+${q} ${mt}`);
-      } else { r.rations += 4; gains.push("+4 rations"); }
+        gains.push("+1 cœur de dragon", "+2 rations", `+${q} ${mt}`);
+      } else { r.rations += 1; gains.push("+1 ration"); }
       noter(`Combat contre ${C.noms[1]} : ${resultat} (${t0} à ${t1}).`);
     }
   });

@@ -4,6 +4,7 @@
 // +40 % et les défenseurs y sont plus faibles contre lui. Les dragons ennemis défendent ; ceux qui volent se
 // battent en vol. Étoiles : la moitié du village détruite, le couvoir détruit, tout le village détruit.
 import { E, changer, noter, maintenant } from "./etat.js";
+import { bonusMage } from "./mage.js";
 import { PAR_ID, DRAGONS, ELEMENTS, pvMax, stadeEffectif, stadeDuNiveau, habitatDe } from "./regles.js";
 import { construireIleEnnemie, construireForteresse, construireCouvoir, construireCentre, pont, sapin, palmier, arbreMort, arbreRond, RAYON_CENTRE } from "./monde.js";
 import { ciel, eclairage, Orbite, versEcran } from "./scene.js";
@@ -248,7 +249,7 @@ function demarrer(ctx, dragons, opts, n, moy, nom) {
   A.opts = opts; A.nom = nom; A.update = majAttaque;
   // Toute la couvée en forme peut être posée (gratuit, mais les blessures restent)
   A.reserve = dragons.map((d) => ({ d, pose: false }));
-  A.mana = 4; A.sort = null;
+  A.mana = Math.min(MANA_MAX, 4 + bonusMage().magie); A.sort = null;
   A.choisi = 0;
   placerDefenseurs();
   ctx.cacherInterface(true);

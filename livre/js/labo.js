@@ -28,7 +28,7 @@ export function ouvrir(ctx) {
 export function fermer() {}
 
 function act(nom, fn, classe = "") {
-  return el("button", { class: "btn petit " + classe, onclick: () => { changer(fn); mettreAJour(); Son.ok(); toast(nom, "bon"); ctxJeu.majHud(); rendre(); } }, nom);
+  return el("button", { class: "btn petit " + classe, onclick: () => { changer(fn, { illimite: true }); mettreAJour(); Son.ok(); toast(nom, "bon"); ctxJeu.majHud(); rendre(); } }, nom);
 }
 
 function rendre() {

@@ -148,8 +148,29 @@ export function sauver(immediat = false) {
   minuteurSauve = setTimeout(go, immediat ? 0 : 2500);
 }
 
-export function changer(fn) {
+// ---------- Entrepôts : on ne peut rien gagner au-dessus de la limite ----------
+// Toutes les ressources sauf les gemmes. Ce qui dépasse déjà (ou ce qu'on achète) est gardé.
+export function niveauxEntrepot() { return ((etat.village && etat.village.batiments) || []).reduce((s, b) => s + (b.type === "entrepot" ? b.niveau : 0), 0); }
+export const CAPACITE_BASE = 150, CAPACITE_NIVEAU = 150;
+export function capacite(k) { return k === "gemmes" ? Infinity : CAPACITE_BASE + CAPACITE_NIVEAU * niveauxEntrepot(); }
+export function placeLibre(k) { return Math.max(0, capacite(k) - (etat.ressources[k] || 0)); }
+export function plein(k) { return placeLibre(k) <= 0; }
+let quandPlein = null;
+export function surPlein(f) { quandPlein = f; }
+function plafonner(avant) {
+  const perdu = {};
+  for (const [k, v] of Object.entries(etat.ressources)) {
+    if (k === "gemmes" || typeof v !== "number") continue;
+    const a = avant[k] || 0, c = capacite(k);
+    if (v > a && v > c) { const garde = Math.max(a, c); perdu[k] = v - garde; etat.ressources[k] = garde; }
+  }
+  if (Object.keys(perdu).length && quandPlein) quandPlein(perdu);
+}
+// opts.illimite : achats, codes et outils de test passent toujours
+export function changer(fn, opts) {
+  const avant = fn && !(opts && opts.illimite) ? { ...etat.ressources } : null;
   fn && fn(etat);
+  if (avant) plafonner(avant);
   mettreAJour();
   sauver();
   for (const f of ecouteurs) { try { f(etat); } catch (e) { console.error(e); } }
@@ -171,9 +192,9 @@ export function noter(texte) {
 export function mettreAJour() {
   const t = maintenant();
   const en = etat.energie;
-  if (en.val < ENERGIE_MAX) {
+  if (en.val < energieMax()) {
     const gagne = ((t - en.maj) / H) * ENERGIE_PAR_HEURE;
-    en.val = Math.min(ENERGIE_MAX, en.val + gagne);
+    en.val = Math.min(energieMax(), en.val + gagne);
   }
   en.maj = t;
   for (const el of Object.keys(etat.sources)) {
@@ -220,6 +241,8 @@ export function mettreAJour() {
 }
 
 // ---------- Énergie ----------
+// Le niveau de mage agrandit la réserve d'énergie (+5 tous les 3 niveaux)
+export function energieMax() { return ENERGIE_MAX + 5 * Math.floor(((etat.mage && etat.mage.niveau) || 1) / 3); }
 export const energie = () => Math.floor(etat.energie.val);
 export function depenserEnergie(n) {
   if (etat.energie.val < n) return false;
@@ -294,10 +317,10 @@ export function nourrirElement(d) {
 
 export function recolterSource(el) {
   const f = etat.sources[el];
-  const n = Math.floor(f.stock);
+  const cle = SOURCES[el].nourriture;
+  const n = Math.min(Math.floor(f.stock), placeLibre(cle));
   if (n < 1) return 0;
   f.stock -= n;
-  const cle = SOURCES[el].nourriture;
   etat.ressources[cle] = (etat.ressources[cle] || 0) + n;
   return n;
 }
@@ -364,6 +387,13 @@ export function choisirOeuf(element) {
   return true;
 }
 export function defCouvoir() { return COUVOIR[etat.oeufs.couvoir.niveau]; }
+// Les sept sortes de bâtiments, et celles qui n'ont pas encore le niveau demandé par l'île Mère
+export const SORTES_BATIMENTS = { entrepot: "entrepôt", verger: "verger", scierie: "scierie", carriere: "carrière", tourLave: "tour de lave", tourGivre: "tour de givre", tourEau: "tour à jets d'eau" };
+export function batimentsManquants(c) {
+  if (!c || !c.batiments) return [];
+  const l = (etat.village && etat.village.batiments) || [];
+  return Object.entries(SORTES_BATIMENTS).filter(([t]) => !l.some((b) => b.type === t && b.niveau >= c.batiments)).map(([, n]) => n);
+}
 // Chantier du couvoir : ce qui manque pour lancer le niveau suivant (null si tout est prêt)
 export function manqueChantier() {
   const n = etat.oeufs.couvoir.niveau + 1;
@@ -373,8 +403,8 @@ export function manqueChantier() {
   if (l.length < c.dragons) return `Il faut ${c.dragons} dragons (tu en as ${l.length}).`;
   const hauts = l.filter((d) => d.niveau >= c.haut).length;
   if (hauts < c.nbHaut) return `Il faut ${c.nbHaut} dragon${c.nbHaut > 1 ? "s" : ""} au niveau ${c.haut} (tu en as ${hauts}).`;
-  const faibles = l.filter((d) => d.niveau < c.tous).length;
-  if (faibles) return `Tous tes dragons doivent être au moins au niveau ${c.tous} (${faibles} en dessous).`;
+  const reste = batimentsManquants(c);
+  if (reste.length) return `Il faut un bâtiment de chaque sorte au niveau ${c.batiments} (il manque : ${reste.join(", ")}).`;
   return null;
 }
 // Durée du chantier : plus il y a de dragons bâtisseurs, plus ça va vite

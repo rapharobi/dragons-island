@@ -3,8 +3,8 @@
 import { construireDragon } from "./modele.js";
 import { Animateur } from "./anim.js";
 import { ciel, eclairage, Orbite, socle } from "./scene.js";
-import { E, changer } from "./etat.js";
-import { PAR_ID, ELEMENTS, ENERGIE_MAX, COUVOIR, stadeEffectif } from "./regles.js";
+import { E, changer, energieMax } from "./etat.js";
+import { PAR_ID, ELEMENTS, COUVOIR, stadeEffectif } from "./regles.js";
 import { el, styles, toast, modale, icone, fermerModale } from "./ui.js";
 import { Son, Musique } from "./son.js";
 import { utiliserCode } from "./codes.js";
@@ -237,7 +237,7 @@ const PACKS = [
     id: "apprenti", nom: "Pack de l'apprenti", prix: 450, unique: true, ruban: "Une seule fois",
     contenu: [["oeuf", "3 œufs"], ["braises", "8 braises"], ["rations", "30 rations"], ["energie", "Énergie pleine"]],
     texte: "Le coup de pouce du début : trois dragons de plus, et de quoi les faire éclore tout de suite.",
-    donner: (s) => { s.oeufs.choix += 3; s.ressources.braises = (s.ressources.braises || 0) + 8; s.ressources.rations += 30; s.energie.val = ENERGIE_MAX; },
+    donner: (s) => { s.oeufs.choix += 3; s.ressources.braises = (s.ressources.braises || 0) + 8; s.ressources.rations += 30; s.energie.val = Math.max(s.energie.val, energieMax()); },
   },
   {
     id: "maitre", nom: "Pack du maître des œufs", prix: 900, vedette: true, ruban: "Le plus choisi",
@@ -249,13 +249,13 @@ const PACKS = [
     id: "seigneur", nom: "Pack du seigneur des dragons", prix: 1800,
     contenu: [["oeuf", "12 œufs"], ["braises", "48 braises"], ["coeurs", "3 cœurs de dragon"], ["rations", "120 rations"], ["obsidienne", "50"], ["givrite", "50"], ["corail", "50"], ["energie", "Énergie pleine"]],
     texte: "Pour remplir le Livre vite : douze œufs, tous accélérables, et trois cœurs pour un nid unique.",
-    donner: (s) => { s.oeufs.choix += 12; s.ressources.braises = (s.ressources.braises || 0) + 48; s.ressources.coeurs += 3; s.ressources.rations += 120; s.ressources.obsidienne += 50; s.ressources.givrite += 50; s.ressources.corail += 50; s.energie.val = ENERGIE_MAX; },
+    donner: (s) => { s.oeufs.choix += 12; s.ressources.braises = (s.ressources.braises || 0) + 48; s.ressources.coeurs += 3; s.ressources.rations += 120; s.ressources.obsidienne += 50; s.ressources.givrite += 50; s.ressources.corail += 50; s.energie.val = Math.max(s.energie.val, energieMax()); },
   },
 ];
 const BRAISES = [[5, 90, "De quoi faire éclore un œuf tout de suite."], [30, 450, "7 œufs et demi accélérés."], [80, 900, "Le meilleur prix, pour les collectionneurs pressés."]];
 // Tout ce qu'on gagne en jouant peut aussi s'acheter
 const RESSOURCES = [
-  { nom: "Recharge d'énergie", ic: "energie", prix: 60, texte: "Remet l'énergie au maximum.", donner: (s) => { s.energie.val = ENERGIE_MAX; } },
+  { nom: "Recharge d'énergie", ic: "energie", prix: 60, texte: "Remet l'énergie au maximum.", donner: (s) => { s.energie.val = Math.max(s.energie.val, energieMax()); } },
   { nom: "Un œuf", ic: "oeuf", prix: 200, texte: "Un œuf à choisir parmi les trois, au couvoir.", donner: (s) => { s.oeufs.choix += 1; } },
   { nom: "50 rations", ic: "rations", prix: 60, texte: "Soignent tes dragons (20 % des PV chacune).", donner: (s) => { s.ressources.rations += 50; } },
   { nom: "100 brindilles", ic: "brindilles", prix: 40, texte: "Pour construire les nids.", donner: (s) => { s.ressources.brindilles += 100; } },
@@ -331,7 +331,7 @@ function payer(prix, nom, donner, ic = "gemmes") {
     contenu: `Acheter ${nom.charAt(0).toLowerCase() + nom.slice(1)} pour ${nb(prix)} gemmes ? Il t'en restera ${nb(solde - prix)}.`,
     boutons: [{ texte: "Annuler" }, { texte: `Acheter · ${nb(prix)} gemmes`, classe: "principal", action: () => {
       let ok = false;
-      changer((s) => { if ((s.ressources.gemmes || 0) >= prix) { s.ressources.gemmes -= prix; donner(s); ok = true; } });
+      changer((s) => { if ((s.ressources.gemmes || 0) >= prix) { s.ressources.gemmes -= prix; donner(s); ok = true; } }, { illimite: true });
       if (ok) { Son.achat(); toast(`${nom} : c'est à toi !`, "bon"); animerAchat(ic); }
       ctxJeu.majHud(); rendre();
     } }],

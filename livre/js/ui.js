@@ -48,6 +48,7 @@ export const ICONES = {
   coeurs: P('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" fill="#e8405a" stroke="#ff8a9a"/>'),
   pas: P('<path d="M8 3c2 0 3 2 3 5s-1 5-3 5-3-2-3-5 1-5 3-5zM16 10c2 0 3 2 3 5s-1 5-3 5-3-2-3-5 1-5 3-5z" fill="#a7a196" stroke="none"/>'),
   oeuf: P('<path d="M12 3c4 0 7 6 7 11a7 7 0 0 1-14 0c0-5 3-11 7-11z" fill="#f2e6cc" stroke="#f2b544"/>'),
+  nid: P('<path d="M3 12c2 5 5 7 9 7s7-2 9-7" stroke="#c89a5a" stroke-width="2.2"/><path d="M2 12h20M5 15l14 1M7 17l10-3" stroke="#8a6a3a"/><path d="M9 11c0-3 1.4-5 3-5s3 2 3 5z" fill="#f2e6cc" stroke="#f2b544"/>'),
   iles: P('<path d="M3 14c3-2 6-2 9 0s6 2 9 0"/><path d="M6 11 9 6l3 5M14 11l2-3 2 3"/><path d="M8 17h8"/>'),
   couvoir: P('<path d="M12 4c3 0 5 4 5 8a5 5 0 0 1-10 0c0-4 2-8 5-8z"/><path d="M4 20h16M6 20c0-2 2-3 6-3s6 1 6 3"/>'),
   combat: P('<path d="m4 20 7-7M9 13l2 2M14 4h6v6L11 19l-6-6z"/>'),

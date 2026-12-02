@@ -173,7 +173,7 @@ const ETAPES = {
   },
   fin: {
     cible: null,
-    texte: () => `Tu as tout vu, ${nomJoueur()} ! Récolte, nourris tes dragons, agrandis le couvoir (8 dragons pour le niveau 3), défends ton village, attaque, pars en expédition et grimpe dans les ligues. La tour du nid t'attend aussi dans Combat. Les dragons comptent sur toi !`,
+    texte: () => `Tu as tout vu, ${nomJoueur()} ! Récolte, nourris tes dragons, agrandis le couvoir (7 dragons au niveau 5 pour le niveau 3), défends ton village, attaque, pars en expédition et grimpe dans les ligues. La tour du nid t'attend aussi dans Combat. Les dragons comptent sur toi !`,
     bouton: { texte: "Terminer le guide", action: () => terminer() },
   },
 };
