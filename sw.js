@@ -8,3 +8,5 @@ self.addEventListener("fetch", (e) => {
   if (r.method !== "GET" || new URL(r.url).origin !== self.location.origin) return;
   e.respondWith(fetch(r).then((rep) => { if (rep && rep.ok) { const copie = rep.clone(); caches.open(CACHE).then((c) => c.put(r, copie)); } return rep; }).catch(() => caches.match(r).then((m) => m || caches.match("./index.html"))));
 });
+// Toucher une notification ramène dans le jeu
+self.addEventListener("notificationclick", (e) => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((l) => (l.length ? l[0].focus() : self.clients.openWindow("./")))); });
