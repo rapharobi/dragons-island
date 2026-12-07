@@ -366,7 +366,7 @@ function installerToucher() {
   canvas.addEventListener("pointerdown", (e) => { d0 = { x: e.clientX, y: e.clientY }; });
   canvas.addEventListener("pointerup", (e) => {
     if (!A || A.fini || A.pause || !d0 || ctxJeu.moteur.decor !== A) return;
-    if (Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 8) return;
+    if (Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 8) { A.toucheA = A.tv; return; }
     ray.setFromCamera(new T.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), A.camera);
     const hits = ray.intersectObjects(A.scene.children, true);
     if (A.sort) { const h = hits.find((x) => x.point.y > -5 && !x.object.isPoints); if (h) lancerSort(SORTS.find((s) => s.id === A.sort), h.point.clone()); return; }
@@ -407,8 +407,27 @@ function poser(sel, pos) {
 }
 
 // ---------- Boucle de jeu ----------
+// La caméra suit tes dragons, se pose un instant sur chaque bâtiment qui tombe, et rend la main au doigt pendant 4 s
+function suivreAction(dt) {
+  if (A.pause || A.fini || A.orbite.pointeurs.size || A.tv - (A.toucheA ?? -99) < 4) return;
+  for (const b of [...A.bats, A.couvoir]) if (b.pv <= 0 && !b.vuTombe) { b.vuTombe = true; if (!b.mur) A.focusBat = { w: b.w.clone(), t: b === A.couvoir ? 2.2 : 1.3 }; }
+  const vivants = A.unites.filter((u) => u.pv > 0 && u.arrivee === undefined || u.pv > 0 && u.arrivee <= 0);
+  if (!vivants.length && !A.focusBat) return;
+  let c, d;
+  if (A.focusBat && A.focusBat.t > 0) { A.focusBat.t -= dt; c = A.focusBat.w.clone().setY(A.focusBat.w.y + 0.8); d = A.vue.dist * 0.32; }
+  else {
+    A.focusBat = null;
+    c = new T.Vector3(); for (const u of vivants) c.add(u.m.position); c.divideScalar(vivants.length); c.y = Math.max(0, c.y - 1);
+    let loin = 0; for (const u of vivants) loin = Math.max(loin, u.m.position.distanceTo(c));
+    d = Math.max(A.vue.dist * 0.3, Math.min(A.vue.dist * 0.75, 14 + loin * 2.4));
+  }
+  const k = 1 - Math.exp(-1.6 * dt);
+  A.orbite.cibleVoulue.lerp(c, k); A.orbite.distV += (d - A.orbite.distV) * k;
+  A.orbite.phiV += (A.vue.phi + 0.1 - A.orbite.phiV) * k;
+}
 function majAttaque(dt) {
   if (!A) return;
+  if (A.unites.length) suivreAction(dt);
   A.orbite.update(dt);
   A.tv = (A.tv || 0) + dt;
   A.fort.userData.anim && A.fort.userData.anim(A.tv);

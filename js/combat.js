@@ -1249,8 +1249,17 @@ function zoneCombat(choix) { const petit = window.innerWidth <= 760; ctxJeu.mote
 // ---------- Déroulement d'un tour ----------
 const etroit = () => window.innerWidth / window.innerHeight < 0.8;
 function viserArene() { if (C && C.mode === "boss") { D.orbite.max = 24; D.orbite.viser(new T.Vector3(0, 1.75, -1.6), etroit() ? 17.5 : 13, etroit() ? 0.2 : 0.45, 1.3); return; } D.orbite.max = 16; D.orbite.viser(new T.Vector3(0, 0.5, -0.5), etroit() ? 12.5 : 8.6, etroit() ? 0.24 : 0.5, 1.0); }
-// Pendant une attaque, la caméra se place derrière l'attaquant
-function viserPhase(k) { if (C && C.mode === "boss") { D.orbite.viser(new T.Vector3(0, 1.75, k === 0 ? -2 : -1), etroit() ? (k === 0 ? 15.5 : 17.5) : 12.5, k === 0 ? (etroit() ? 0.32 : 0.6) : etroit() ? -0.3 : -0.55, 1.3); return; } const haut = D.cotes.some((c) => c && c.vol) ? 1.2 : 0.6; D.orbite.viser(new T.Vector3(0, haut, etroit() ? -0.3 : k === 0 ? -0.7 : 0.7), etroit() ? 11.6 : 8.4, k === 0 ? (etroit() ? 0.42 : 0.6) : etroit() ? -0.42 : Math.PI - 0.6, 1.02); }
+// Pendant une attaque : la caméra part derrière l'épaule de l'attaquant, glisse avec le coup et plonge sur l'impact.
+// u : où regarder entre l'attaquant (0) et la cible (1) ; serre : plan rapproché de l'impact
+function plan(k, u, serre) {
+  if (!D || !C || C.mode === "boss" || !D.cotes[k] || !D.cotes[1 - k]) return;
+  const a = D.cotes[k].support.position, b = D.cotes[1 - k].support.position, haut = D.cotes.some((c) => c && c.vol) ? 1.15 : 0.6;
+  const c = a.clone().lerp(b, u); c.x = 0; c.y = haut * (serre ? 0.9 : 1);
+  const cote = k === 0 ? 1 : -1, th = etroit() ? cote * (serre ? 0.55 : 0.42) : k === 0 ? (serre ? 0.75 : 0.6) : Math.PI - (serre ? 0.75 : 0.6);
+  D.orbite.douceur = serre ? 7 : 5;
+  D.orbite.viser(c, (etroit() ? (serre ? 7.8 : 10.2) : serre ? 5.8 : 7.4), th, serre ? 1.1 : 1.0);
+}
+function viserPhase(k) { if (C && C.mode === "boss") { D.orbite.viser(new T.Vector3(0, 1.75, k === 0 ? -2 : -1), etroit() ? (k === 0 ? 15.5 : 17.5) : 12.5, k === 0 ? (etroit() ? 0.32 : 0.6) : etroit() ? -0.3 : -0.55, 1.3); return; } plan(k, 0.38, false); }
 let chronoInt = null;
 function debutTour() {
   if (!C || C.fini) return;
@@ -1645,7 +1654,7 @@ async function phase(k) {
     if (sd === "esquive") cib.anim.flash = 1; else cib.anim.jouer("coup");
     if (bouclier) bouclier.eclat = 1;
     chiffreDegat(1 - k, cp.d, { domine: cp.dom, faible: cp.faible, chance: cp.chance });
-    if (fort) ralenti(cib, elA);
+    if (fort) ralenti(cib, elA); else plan(k, 0.82, true);
     chD.m.pv -= cp.d; C.totaux[k] += cp.d;
     fiche.montrerTotal();
     const h = ui.querySelector(".cb-haut"); if (h) h.replaceWith(rendreHaut());
@@ -1653,6 +1662,7 @@ async function phase(k) {
   };
   // Le défenseur réagit au moment où l'attaque part
   const reagir = () => {
+    plan(k, 0.62, false);
     if (sd === "esquive") { cib.anim.sens = Math.random() < 0.5 ? -1 : 1; cib.anim.jouer("esquive"); }
   };
   const secours = setTimeout(impact, 5000 / D.vitesse);
@@ -1729,7 +1739,9 @@ async function phase(k) {
   }
   await fini;
   clearTimeout(secours);
-  await pause(700);
+  await pause(520);
+  if (C && !C.fini) { viserArene(); D.orbite.douceur = 4; }
+  await pause(180);
   if (bouclier) bouclier.vise = 0;
   await attendreSuite(fiche);
 }
@@ -1747,7 +1759,7 @@ function attendreSuite(fiche) {
 function apresCoups(d1, d2) {
   for (const c of [0, 1]) {
     const m = C.choix[c].m;
-    if (m.pv <= 0) { m.pv = 0; D.cotes[c].anim.jouer("ko"); Son.crier(m.element, 0.8, m.id, "douleur"); toast(`${m.nom} est K.O. !`, c === 0 ? "mal" : "bon"); }
+    if (m.pv <= 0) { m.pv = 0; D.cotes[c].anim.jouer("ko"); if (C.mode !== "boss") { const p = D.cotes[c].support.position; D.orbite.douceur = 5; D.orbite.viser(new T.Vector3(0, 0.4, p.z), etroit() ? 7.2 : 5.4, D.orbite.thetaV, 1.12); } Son.crier(m.element, 0.8, m.id, "douleur"); toast(`${m.nom} est K.O. !`, c === 0 ? "mal" : "bon"); }
   }
   // Rafraîchit le haut
   const h = ui.querySelector(".cb-haut"); if (h) h.replaceWith(rendreHaut());
