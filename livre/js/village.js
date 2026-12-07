@@ -226,15 +226,13 @@ export function ouvrirVillage(elx) {
   const v = vil();
   const nh = niveauHotel();
   const sur = v.batiments.filter((b) => b.ile === elx);
-  const vg = v.vague;
   const contenu = [];
   {
-    const attente = vg.enAttente ? el("div", { class: "vl-alerte" }, `Des pillards approchent de l'${NOM_ILE[vg.enAttente]} ! Vague ${vg.numero}.`) : null;
-    if (attente) contenu.push(attente);
-    contenu.push(el("p", { class: "info" }, `Île Mère niveau ${nh} : jusqu'à ${nh} bâtiment${nh > 1 ? "s" : ""} de chaque sorte, niveau ${nh} maximum. ${vg.prochaine && !vg.enAttente ? `Prochaine attaque dans ${duree(vg.prochaine - maintenant())}.` : ""}`));
-    contenu.push(el("div", { class: "actions", style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
-      el("button", { class: "btn principal petit", onclick: () => lancerBataille(vg.enAttente || elx, false) }, `Défendre la vague ${vg.numero} (en direct)`),
-      el("button", { class: "btn petit", onclick: () => lancerBataille(vg.enAttente || elx, true) }, "Laisser mes dragons défendre")));
+    const rd = E().raids || {}, der = rd.dernier && (rd.journal || []).find((r) => r.id === rd.dernier);
+    const bou = rd.bouclier > maintenant() ? rd.bouclier - maintenant() : 0;
+    contenu.push(el("p", { class: "info" }, `Île Mère niveau ${nh} : jusqu'à ${nh} bâtiment${nh > 1 ? "s" : ""} de chaque sorte, niveau ${nh} maximum.`));
+    contenu.push(el("p", { class: "info" }, `Des mages rivaux attaquent ton village pendant ton absence, 1 à 2 fois par jour. Tes tours et tes dragons logés dans un nid le défendent ; tes entrepôts protègent tes réserves.${bou ? ` Bouclier : encore ${duree(bou)}.` : ""}`));
+    if (der) contenu.push(el("button", { class: "btn principal petit", onclick: () => { fermerPanneau(); if (window.__replay) window.__replay(der.id); } }, `🎬 Replay : ${der.nom} ${"★".repeat(der.etoiles) || "· repoussé"}`));
   }
   contenu.push(el("button", { class: "btn petit", onclick: () => { fermerPanneau(); extensions.construction && extensions.construction.ouvrir(elx); } }, "📐 Construire et améliorer (plan des îles)"));
   panneau("La garde du village", `${sur.length} bâtiment${sur.length > 1 ? "s" : ""} sur l'${NOM_ILE[elx]}`, ...contenu);
@@ -345,7 +343,6 @@ function construireIci(a, plan = false) {
     payer(s, c);
     const v = s.village;
     v.batiments.push({ uid: "b" + (++v.compteur), type: a.bat, ile: V.ile, place: a.place, niveau: 1, stock: 0, maj: maintenant() });
-    if (!v.vague.prochaine) v.vague.prochaine = maintenant() + 4 * H;
     noter(`${BATIMENTS[a.bat].nom} construit sur l'${NOM_ILE[V.ile]}.`);
     ok = true;
   });
@@ -425,6 +422,7 @@ function ameliorer(uid, plan = false) {
 
 // ---------- Les vagues ----------
 function verifierVague() {
+  return; // Bêta 0.24 : plus de vagues, les mages rivaux attaquent pendant ton absence (attaque.js)
   if (!ouvert()) return;
   const v = vil();
   if (!v.vague.prochaine || v.vague.enAttente || V.bataille) return;

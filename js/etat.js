@@ -93,6 +93,8 @@ async function synchroniserCompte(local) {
 export function lieuSauvegarde() { return stockage ? stockage.nom : "navigateur"; }
 
 function migrer(o) {
+  // Bêta 0.24 : les vagues de pillards sont remplacées par de vraies attaques (avec replay)
+  if (o.village && o.village.vague) { o.village.vague.enAttente = null; o.village.vague.prochaine = null; }
   // Anciennes parties : toutes les îles sont déjà là
   if (!("ilesVisibles" in o)) o.ilesVisibles = null;
   // Réparation : le journal des événements doit rester une liste (les quêtes du jour vivent dans « quetesJour »)

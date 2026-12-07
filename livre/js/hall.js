@@ -93,6 +93,7 @@ export function contenuHall(refaire) {
     for (const x of l.slice(0, 25)) {
       const ligne = el("div", {}, el("span", {}, ICONES[x.type] || "•"), el("span", {}, x.titre, el("small", { class: "doux", style: { display: "block" } }, new Date(x.t).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))),
         el("span", { class: x.issue === "victoire" ? "v" : x.issue === "defaite" ? "d" : "" }, x.issue === "victoire" ? "Victoire" : x.issue === "defaite" ? "Défaite" : x.issue || ""));
+      if (x.replay && window.__replay) ligne.append(el("button", { class: "btn petit", style: { gridColumn: "1 / -1" }, onclick: () => window.__replay(x.replay) }, "🎬 Replay"));
       if (x.revanche && window.__revanche) ligne.append(el("button", { class: "btn petit", style: { gridColumn: "1 / -1" }, onclick: () => window.__revanche(x.revanche) }, "Revanche !"));
       h.append(ligne);
     }

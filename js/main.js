@@ -26,7 +26,7 @@ import "./couvoir3d.js";
 import "./journal.js";
 import { verifierRecits } from "./recit.js";
 import { verifierExpedition } from "./expeditions.js";
-import { verifierRaids, lancerAttaque } from "./attaque.js";
+import { verifierRaids, lancerAttaque, annoncerRaid, rejouer, raidDe } from "./attaque.js";
 import { initTuto, histoire, afficher as afficherTuto, etape as etapeTuto, accueillir, signaler } from "./tuto.js";
 
 enregistrerElements(DRAGONS);
@@ -62,6 +62,11 @@ const ctx = {
   majHud,
 };
 window.__jeu = ctx;
+// Replay d'une défense de ton village
+window.__replay = (id) => { const r = raidDe(id); if (!r) { toast("Ce replay n'est plus disponible.", "mal"); return; } rejouer(ctx, r); };
+// Les attaques ont lieu pendant ton absence : on vérifie au lancement et à chaque retour dans le jeu
+let retourJeu = true;
+document.addEventListener("visibilitychange", () => { if (!document.hidden) retourJeu = true; });
 // Revanche : attaquer le village du mage qui t'a attaqué
 window.__revanche = (r) => {
   const eq = E().dragons.filter((d) => d.pv > 0 && !d.chantier && !d.expedition).sort((a, b) => b.niveau - a.niveau);
@@ -205,16 +210,13 @@ async function demarrer() {
   setInterval(() => {
     verifierRecits(ctx);
     // Une attaque de mage a eu lieu pendant ton absence : on te raconte, avec la revanche
-    if (ctx.ecran === "iles" && document.getElementById("modale").hidden && !document.querySelector(".histoire") && !document.body.classList.contains("en-bataille")) {
+    if (retourJeu && ctx.ecran === "iles" && document.getElementById("modale").hidden && !document.querySelector(".histoire") && !document.body.classList.contains("en-bataille")) {
+      retourJeu = false;
       const r = verifierRaids();
       if (r) {
         notifier("attaque", "Ton village a été attaqué !", r.etoiles ? `${r.nom} a percé tes défenses.` : `Tu as repoussé ${r.nom}.`);
         Son.crier("feu", 0.9);
-        modale({ titre: r.etoiles ? `${r.nom} a attaqué ton village !` : `Tu as repoussé ${r.nom} !`,
-          contenu: el("div", { style: { display: "grid", gap: "8px" } }, el("div", { style: { fontSize: "30px", textAlign: "center", color: "var(--ambre)", letterSpacing: "5px" } }, "★".repeat(r.etoiles) + "☆".repeat(3 - r.etoiles)),
-            el("p", { style: { margin: 0 } }, r.etoiles ? `Pendant ton absence, ses dragons ont percé tes défenses (${r.etoiles} étoile${r.etoiles > 1 ? "s" : ""}). Construis et améliore des tours, et place-les mieux !` : "Tes tours et tes dragons ont tenu bon pendant ton absence."),
-            el("p", { class: "doux", style: { margin: 0 } }, [...r.pertes, `${r.trophees >= 0 ? "+" : ""}${r.trophees} trophées`, "bouclier 8 h"].join(" · "))),
-          boutons: [{ texte: "Fermer" }, { texte: "Revanche !", classe: "principal", action: () => window.__revanche({ nom: `Village de ${r.nom}`, niveau: r.niveau }) }] });
+        annoncerRaid(ctx, r);
       }
     }
     // Fin de la réparation du couvoir : la cinématique se joue sur les îles
