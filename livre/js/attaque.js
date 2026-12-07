@@ -407,22 +407,32 @@ function ouvrirIles() {
   }
   if (!A.ouvertes.has("centre") && [...A.ouvertes].filter((z) => z !== "centre").length >= 2) { A.ouvertes.add("centre"); dire("L'île Mère est ouverte !", "bon"); majPlateau(); }
 }
-// Les dragons s'écartent les uns des autres : jamais deux au même endroit
+// Les dragons s'écartent les uns des autres : jamais deux au même endroit.
+// Mais ceux qui passent d'une île à l'autre (en route vers un pont, ou dessus) passent à la file sans se bloquer,
+// et un dragon qui marche contourne celui qui attaque au lieu de le pousser.
+const enRoute = (u) => u.pontY !== undefined || (!u.vol && u.chemin && u.chemin.length > 1);
+const bouge = (u) => u.bouge !== undefined && A.t - u.bouge < 0.15;
 function separer() {
-  const l = [...A.unites, ...A.defenseurs].filter((u) => u.pv > 0 && !(u.arrivee > 0) && u.pontY === undefined);
+  const l = [...A.unites, ...A.defenseurs].filter((u) => u.pv > 0 && !(u.arrivee > 0) && !enRoute(u));
   for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
     const a = l[i], b = l[j];
     if (!!a.vol !== !!b.vol) continue;
     const pa = a.m.position, pb = b.m.position, dx = pb.x - pa.x, dz = pb.z - pa.z, d = Math.hypot(dx, dz), min = ((a.taille || 1) + (b.taille || 1)) * 0.3 + 0.5;
     if (d >= min) continue;
-    const nx = d > 1e-4 ? dx / d : Math.cos(i * 2.4 + j), nz = d > 1e-4 ? dz / d : Math.sin(i * 2.4 + j), k = (min - d) * 0.5;
-    pousser(a, -nx * k, -nz * k); pousser(b, nx * k, nz * k);
+    const nx = d > 1e-4 ? dx / d : Math.cos(i * 2.4 + j), nz = d > 1e-4 ? dz / d : Math.sin(i * 2.4 + j);
+    // Qui s'écarte : celui qui marche, ou les deux à parts égales
+    const ma = bouge(a), mb = bouge(b), ka = ma && !mb ? 1 : !ma && mb ? 0 : 0.5, k = (min - d) * 0.6;
+    if (ka) glisser(a, -nx * k * ka, -nz * k * ka);
+    if (ka < 1) glisser(b, nx * k * (1 - ka), nz * k * (1 - ka));
   }
 }
+// Un écart qui bute contre le bord de l'île se change en glissement de côté, pour ne jamais rester coincé
+function glisser(u, x, z) { if (!pousser(u, x, z)) pousser(u, -z, x) || pousser(u, z, -x); }
 function pousser(u, x, z) {
   const p = u.m.position, avant = zoneDe(p);
   p.x += x; p.z += z;
-  if (!u.vol && zoneDe(p) !== avant) { p.x -= x; p.z -= z; }
+  if (!u.vol && zoneDe(p) !== avant) { p.x -= x; p.z -= z; return false; }
+  return true;
 }
 function majEtiquettes() {
   const sel = A.reserve[A.choisi];
@@ -626,7 +636,7 @@ function majUnite(u, dt, bats, ennemis, cam) {
       if (!u.chemin.length) u.chemin = A.terrain.chemin(p, u.cible.w, u.cible);
       const etape = u.chemin[0];
       const de = Math.hypot(etape.p.x - p.x, etape.p.z - p.z);
-      if (de < 0.35 && u.chemin.length > 1) u.chemin.shift();
+      if (de < (etape.pont ? 0.35 : 0.5) && u.chemin.length > 1) u.chemin.shift();
       avancer(u, u.chemin[0].p, dt, Math.max(0.01, de), u.chemin[0].pont);
     }
     return;
@@ -646,6 +656,7 @@ function avancer(u, vers, dt, d, pont) {
   const p = u.m.position;
   const dx = vers.x - p.x, dz = vers.z - p.z, dd = Math.hypot(dx, dz) || 1;
   const pas = Math.min(dd, u.vitesse * (u.lent > 0 ? 0.5 : 1) * dt);
+  u.bouge = A.t;
   p.x += (dx / dd) * pas; p.z += (dz / dd) * pas;
   u.m.rotation.y = Math.atan2(dx, dz);
   // Les ailés survolent le plus haut des reliefs proches

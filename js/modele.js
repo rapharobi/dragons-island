@@ -479,7 +479,7 @@ export function construireDragon(id, stade, options = {}) {
     for (let k = 0; k < 3; k++) { const g = cone(tq * (0.45 - k * 0.1), tq * (1.6 - k * 0.3), 5); g.rotateX(-Math.PI / 2 + 0.5); const f = mesh(g, k ? m.flammeClaire : m.flamme); f.userData.flamme = 1; f.rotation.z = k * 2; finQueue.add(f); }
   }
   if (tb === "lame") { const g = new T.OctahedronGeometry(1, 0); g.scale(tq * 0.08, tq * 0.6, tq * 1.4); g.translate(0, 0, -tq * 0.9); finQueue.add(mesh(g, m.cristal)); }
-  if (tb === "nageoire") { const f = mesh(plaque([[0, 0], [tq * 0.9, -tq * 1.3], [0, -tq * 0.8], [-tq * 0.9, -tq * 1.3]]), m.membrane); f.rotation.x = -Math.PI / 2; finQueue.add(f); }
+  if (tb === "nageoire") { const f = mesh(plaque([[0, 0], [tq * 0.9, -tq * 1.3], [0, -tq * 0.8], [-tq * 0.9, -tq * 1.3]]), m.membrane); f.rotation.x = Math.PI / 2; finQueue.add(f); }
   if (tb === "touffe") { for (let k = 0; k < 5; k++) { const t = mesh(bloc(tq * 0.45, tq * 0.4, tq * 0.6, 0, 0.1, k), m.ventre); t.position.set((r() - 0.5) * tq * 0.4, (r() - 0.5) * tq * 0.4, -tq * 0.5 - k * tq * 0.12); finQueue.add(t); } }
   if (tb === "cristal") { for (let k = 0; k < 3; k++) { const g = new T.OctahedronGeometry(tq * 0.3, 0); g.scale(0.6, 0.6, 2.2); const c = mesh(g, m.cristal); c.position.z = -tq * 0.6; c.rotation.set(0, (k - 1) * 0.5, k); finQueue.add(c); } }
   if (tb === "massue") { const b = mesh(bloc(tq * 0.6, tq * 0.55, tq * 0.7, 0, 0.2, 5), m.accent); b.position.z = -tq * 0.4; finQueue.add(b); for (let k = 0; k < 5; k++) { const s = mesh(cone(tq * 0.12, tq * 0.4, 4), m.accent); s.position.z = -tq * 0.4; s.rotation.set(k * 1.25, k * 0.7, 0); s.translateY(tq * 0.45); finQueue.add(s); } }
