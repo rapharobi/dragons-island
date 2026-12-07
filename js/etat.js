@@ -95,6 +95,8 @@ export function lieuSauvegarde() { return stockage ? stockage.nom : "navigateur"
 function migrer(o) {
   // Bêta 0.24 : les vagues de pillards sont remplacées par de vraies attaques (avec replay)
   if (o.village && o.village.vague) { o.village.vague.enAttente = null; o.village.vague.prochaine = null; }
+  // Bêta 0.24 : ce qui restait dans les sources va directement dans les réserves
+  for (const [k, f] of Object.entries(o.sources || {})) if (f && f.stock >= 1 && SOURCES[k] && o.ressources) { const c = SOURCES[k].nourriture; o.ressources[c] = (o.ressources[c] || 0) + Math.floor(f.stock); f.stock = 0; }
   // Anciennes parties : toutes les îles sont déjà là
   if (!("ilesVisibles" in o)) o.ilesVisibles = null;
   // Réparation : le journal des événements doit rester une liste (les quêtes du jour vivent dans « quetesJour »)
@@ -207,9 +209,8 @@ export function mettreAJour() {
   }
   en.maj = t;
   for (const el of Object.keys(etat.sources)) {
-    const f = etat.sources[el], def = PRODUCTION_SOURCE[f.niveau];
-    if (def.parHeure) f.stock = Math.min(def.max, f.stock + ((t - f.maj) / H) * def.parHeure);
-    f.maj = t;
+    // Bêta 0.24 : la source ne produit plus seule (elle fait pousser sa nourriture dans les vergers de son île)
+    etat.sources[el].maj = t;
   }
   // Faim : chaque jour complet sans repas coûte 5 % des PV (jamais sous 1).
   for (const d of etat.dragons) {

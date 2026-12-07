@@ -157,7 +157,7 @@ function majHud() {
   if (hud.dataset.cle !== cle || !hud.firstChild) {
     hud.dataset.cle = cle; hud.innerHTML = "";
     hud.append(
-      el("div", { class: "logo" }, "Dragon World", el("small", {}, "bêta 0.23")),
+      el("div", { class: "logo" }, "Dragon World", el("small", {}, "bêta 0.24")),
       el("div", { class: "ressources" },
         fini && el("span", { class: "puce mage", title: "Ton niveau de mage", role: "button", onclick: () => { Son.clic(); ouvrirMage(); } }, el("b", {}, niveauMage())),
         el("span", { class: "puce energie", "data-res": "energie", title: "Énergie : se recharge de 1 par heure", role: "button", onclick: () => { Son.clic(); infoRessource("energie"); } }, icone("energie"), `${en}`),

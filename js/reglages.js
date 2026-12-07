@@ -107,6 +107,6 @@ function rendre() {
     if (++tapes < 7) return;
     try { localStorage.setItem("dw-pilote", "1"); } catch (e) { /* stockage refusé */ }
     toast("Pilotage débloqué.", "bon"); rendre();
-  } }, "Dragon World · bêta 0.23"));
+  } }, "Dragon World · bêta 0.24"));
   ui.append(p);
 }

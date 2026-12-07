@@ -13,7 +13,7 @@ import {
   attendPercee, auPlafond, plafondNiveau, depenserEnergie, avancement,
 } from "./etat.js";
 import {
-  PAR_ID, ELEMENTS, NIDS, SOURCES, PRODUCTION_SOURCE, CONDITIONS_SOURCE, NOMS_HABITAT, COULEUR_HABITAT, habitatDe, MATERIAUX,
+  PAR_ID, ELEMENTS, NIDS, SOURCES, PRODUCTION_SOURCE, NOURRITURE_SOURCE, CONDITIONS_SOURCE, NOMS_HABITAT, COULEUR_HABITAT, habitatDe, MATERIAUX,
   recetteNid, stadeEffectif, stadeDuNiveau, evolutionBloquee, pvMax, xpSuivant, nomStade, fmtDuree, armuresDe, NIVEAU_PERCEE, postures,
 } from "./regles.js";
 import { el, styles, toast, barre, recette, icone } from "./ui.js";
@@ -1869,11 +1869,11 @@ function ficheSource(elx) {
   const nourr = MATERIAUX[src.nourriture];
   fiche.append(enTete(src.noms[f.niveau], el("span", { class: "pil " + elx }, "Île " + nomIle(elx)), el("span", { class: "pil" }, f.niveau ? `Niveau ${f.niveau}/3` : "Endormie")));
   if (f.niveau > 0) {
-    const prod = PRODUCTION_SOURCE[f.niveau];
-    const n = Math.floor(f.stock);
+    const vergers = ((e.village && e.village.batiments) || []).filter((b) => b.type === "verger" && b.ile === elx);
+    const niv = vergers.reduce((s, b) => s + b.niveau, 0), parJour = Math.round(NOURRITURE_SOURCE[f.niveau] * 24);
     fiche.append(el("div", { class: "bloc" },
-      el("div", { class: "ligne" }, el("span", { class: "etiquette" }, "Stock"), barre(f.stock, prod.max), el("span", { class: "num" }, `${n}/${prod.max} · +${prod.parHeure}/h`)),
-      el("div", { class: "actions" }, el("button", { class: "btn principal petit", disabled: n < 1, onclick: () => { let k = 0; changer(() => { k = recolterSource(elx); }); Son.recolte("cristal"); toast(`+${k} ${nourr.nom.toLowerCase()}`, "bon"); ficheSource(elx); } }, icone(src.nourriture), "Récolter"))));
+      el("div", { class: "info" }, `La source fait pousser des ${nourr.nom.toLowerCase()} dans les vergers de l'île : ${parJour} par jour pour chaque niveau de verger.`),
+      el("div", { class: "info" }, vergers.length ? `Ici : ${vergers.length} verger${vergers.length > 1 ? "s" : ""} (${niv} niveau${niv > 1 ? "x" : ""}), soit ${parJour * niv} ${nourr.nom.toLowerCase()} par jour. Récolte-les au village.` : `Construis un verger sur cette île pour en récolter.`)));
   }
   if (f.niveau < 3) {
     const manque = manqueSource(elx);

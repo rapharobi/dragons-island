@@ -1,9 +1,9 @@
 // Le village : sur chacune des trois îles, on construit des bâtiments autour des nids.
 // Hôtel du village (débloque et limite le reste), entrepôts (protègent et agrandissent les réserves),
-// fermes (verger, scierie, carrière : produisent toutes seules) et tours de défense (lave, givre, eau).
+// fermes (verger, scierie, carrière, mine : produisent toutes seules ; le verger fait aussi pousser la nourriture de la source de son île) et tours de défense (lave, givre, eau).
 // Des vagues de pillards attaquent : on les repousse en direct (on touche les ennemis) ou on laisse faire ses dragons.
 import { E, changer, maintenant, noter, capacite, placeLibre, niveauxEntrepot, CAPACITE_NIVEAU } from "./etat.js";
-import { DRAGONS, PAR_ID, MATERIAUX, pvMax } from "./regles.js";
+import { DRAGONS, PAR_ID, MATERIAUX, pvMax, SOURCES, NOURRITURE_SOURCE } from "./regles.js";
 import { POS_ILES, rayonBord, solIle, dansLEau, emplacements } from "./monde.js";
 import { mat, mesh, rng } from "./outils3d.js";
 import { modeleBatiment } from "./batiments.js";
@@ -23,10 +23,11 @@ const MAT_ILE = { feu: "obsidienne", glace: "givrite", eau: "corail" };
 // ---------- Règles ----------
 export const BATIMENTS = {
   hotel: { nom: "Hôtel du village", desc: "Le cœur du village. Son niveau fixe combien de bâtiments de chaque sorte tu peux construire, et jusqu'à quel niveau.", pv: 500, base: { brindilles: 40, pierres: 40 }, max: 5 },
-  entrepot: { nom: "Entrepôt", desc: "Garde toutes tes ressources : chaque niveau permet d'en stocker 150 de plus de chaque sorte. Il agrandit aussi les réserves des fermes et protège tes biens des pillards.", pv: 260, base: { brindilles: 30, pierres: 25 } },
-  verger: { nom: "Verger", desc: "Produit des rations toutes seules.", pv: 160, base: { brindilles: 25, pierres: 10 }, produit: "rations", parHeure: 4, stock: 30 },
-  scierie: { nom: "Scierie", desc: "Produit des brindilles toutes seules.", pv: 160, base: { brindilles: 10, pierres: 25 }, produit: "brindilles", parHeure: 6, stock: 40 },
-  carriere: { nom: "Carrière", desc: "Produit des pierres toutes seules.", pv: 180, base: { brindilles: 25, pierres: 10 }, produit: "pierres", parHeure: 5, stock: 40 },
+  entrepot: { nom: "Entrepôt", desc: "Garde toutes tes ressources : chaque niveau permet d'en stocker 150 de plus de chaque sorte. Il agrandit aussi les réserves des fermes et protège une partie de tes biens quand on t'attaque.", pv: 260, base: { brindilles: 30, pierres: 25 } },
+  verger: { nom: "Verger", desc: "Produit des rations. Si la source magique de son île est réveillée, il fait aussi pousser la nourriture de l'élément : plus la source et le verger sont hauts, plus il en donne.", pv: 160, base: { brindilles: 25, pierres: 10 }, produit: "rations", parHeure: 0.5, stock: 12 },
+  scierie: { nom: "Scierie", desc: "Produit des brindilles toutes seules.", pv: 160, base: { brindilles: 10, pierres: 25 }, produit: "brindilles", parHeure: 3.5, stock: 30 },
+  carriere: { nom: "Carrière", desc: "Produit des pierres toutes seules.", pv: 180, base: { brindilles: 25, pierres: 10 }, produit: "pierres", parHeure: 4, stock: 30 },
+  mine: { nom: "Mine", desc: "Creuse lentement la roche de son île : obsidienne sur l'île de Feu, givrite sur l'île de Glace, corail sur l'île d'Eau. 3 mines au plus, réparties comme tu veux.", pv: 220, base: { brindilles: 60, pierres: 60 }, debloque: 3, produit: "roche", parHeure: 0.6, stock: 10 },
   tourLave: { nom: "Tour de lave", desc: "Lance des boules de lave qui brûlent l'ennemi touché et ceux qui l'entourent.", pv: 300, base: { brindilles: 20, pierres: 45 }, mat: "obsidienne", tour: { portee: 4.6, cadence: 1.6, degats: 16, couleur: 0xff5a0a } },
   tourGivre: { nom: "Tour de givre", desc: "Tire des éclats de glace qui ralentissent l'ennemi.", pv: 300, base: { brindilles: 20, pierres: 45 }, mat: "givrite", tour: { portee: 5, cadence: 1.1, degats: 9, couleur: 0x9fe8ff } },
   baliste: { nom: "Baliste anti-vol", desc: "Un grand arc à carreaux qui ne vise que les dragons en vol, de très loin et très fort.", pv: 280, base: { brindilles: 50, pierres: 60 }, debloque: 3, tour: { portee: 7, cadence: 2.2, degats: 30, couleur: 0xf0e0b8, vol: true } },
@@ -34,7 +35,7 @@ export const BATIMENTS = {
   totem: { nom: "Totem de foudre", desc: "Un éclair qui rebondit de dragon en dragon, jusqu'à 4 à la suite.", pv: 320, base: { brindilles: 70, pierres: 80 }, debloque: 5, tour: { portee: 5.2, cadence: 2.4, degats: 20, couleur: 0xc8a8ff, chaine: 4 } },
   tourEau: { nom: "Tour à jets d'eau", desc: "Un jet puissant qui repousse l'ennemi loin des bâtiments.", pv: 300, base: { brindilles: 20, pierres: 45 }, mat: "corail", tour: { portee: 4.2, cadence: 1.3, degats: 11, couleur: 0x48c8e0 } },
 };
-const ORDRE = ["entrepot", "verger", "scierie", "carriere", "tourLave", "tourGivre", "tourEau", "baliste", "piege", "totem"];
+const ORDRE = ["entrepot", "verger", "scierie", "carriere", "mine", "tourLave", "tourGivre", "tourEau", "baliste", "piege", "totem"];
 // Le village s'ouvre avec le chapitre d'histoire « Un village s'éveille » (couvoir niveau 2)
 const ouvert = () => !!(E() && E().recits && E().recits.village);
 function vil() { const e = E(); if (!e.village) e.village = { batiments: [], vague: { numero: 1, prochaine: null, enAttente: null }, compteur: 0 }; return e.village; }
@@ -42,8 +43,8 @@ function vil() { const e = E(); if (!e.village) e.village = { batiments: [], vag
 export function niveauHotel() { return E().oeufs.couvoir.niveau + 1; }
 function cout(type, niveau) {
   const b = BATIMENTS[type], c = {};
-  // Chaque niveau coûte nettement plus que le précédent (× 1, 2,8, 5,2, 8, 11,2)
-  const k = type === "hotel" ? niveau * niveau : Math.pow(niveau, 1.5);
+  // Chaque niveau coûte nettement plus que le précédent (× 1, 4, 9, 16, 25)
+  const k = niveau * niveau;
   for (const [r, v] of Object.entries(b.base)) c[r] = Math.round(v * k / 5) * 5 || v;
   if (b.mat && niveau > 1) c[b.mat] = Math.round(5 * Math.pow(niveau - 1, 1.4));
   else if (niveau >= 4 && type !== "hotel") { c.obsidienne = 6 * (niveau - 3); c.givrite = 6 * (niveau - 3); c.corail = 6 * (niveau - 3); }
@@ -59,10 +60,11 @@ function maxDe(type) {
   if (type === "hotel") return 1;
   const nh = niveauHotel(), dq = BATIMENTS[type].debloque || 0;
   if (nh < dq) return 0;
+  if (type === "mine") return 3;
   return dq ? (BATIMENTS[type].piege ? 2 : 1) * (nh - dq + 1) : nh;
 }
-function bonusEntrepot() { return 1 + 0.5 * vil().batiments.filter((b) => b.type === "entrepot").reduce((s, b) => s + b.niveau, 0); }
-function protection() { return Math.min(0.7, 0.12 * vil().batiments.filter((b) => b.type === "entrepot").reduce((s, b) => s + b.niveau, 0)); }
+function bonusEntrepot() { return Math.min(2, 1 + 0.1 * vil().batiments.filter((b) => b.type === "entrepot").reduce((s, b) => s + b.niveau, 0)); }
+function protection() { return Math.min(0.6, 0.1 * vil().batiments.filter((b) => b.type === "entrepot").reduce((s, b) => s + b.niveau, 0)); }
 // Production des fermes, calculée au moment où on la regarde
 function majProduction(b) {
   const d = BATIMENTS[b.type];
@@ -70,9 +72,18 @@ function majProduction(b) {
   const t = maintenant();
   const max = d.stock * b.niveau * bonusEntrepot();
   const bonusFertile = E().fertilite && E().fertilite[b.ile] > t ? 1.5 : 1;
-  b.stock = Math.min(max, (b.stock || 0) + ((t - (b.maj || t)) / H) * d.parHeure * b.niveau * bonusFertile * bonusMage().fermes);
+  const dtH = (t - (b.maj || t)) / H, bonus = bonusFertile * bonusMage().fermes;
+  b.stock = Math.min(max, (b.stock || 0) + dtH * d.parHeure * b.niveau * bonus);
+  if (b.type === "verger") b.special = Math.min(specialMax(b), (b.special || 0) + dtH * vitesseSpeciale(b) * bonus);
   b.maj = t;
 }
+// La roche d'une mine dépend de son île ; la nourriture spéciale d'un verger, de la source de son île
+function cleProduit(b) { const p = BATIMENTS[b.type].produit; return p === "roche" ? MAT_ILE[b.ile] : p; }
+function niveauSource(ile) { const s = E().sources && E().sources[ile]; return s ? s.niveau : 0; }
+function vitesseSpeciale(b, niveau = b.niveau) { return (NOURRITURE_SOURCE[niveauSource(b.ile)] || 0) * niveau; }
+function specialMax(b, niveau = b.niveau) { return niveauSource(b.ile) ? 8 * niveau * bonusEntrepot() : 0; }
+const parJour = (v) => Math.round(v * 24);
+const nomRes = (k) => MATERIAUX[k].nom.toLowerCase();
 function stockMax(b) { const d = BATIMENTS[b.type]; return d.stock * b.niveau * bonusEntrepot(); }
 
 // ---------- Emplacements de construction sur chaque île ----------
@@ -141,8 +152,13 @@ function synchro() {
       const bulle = new T.Group(); bulle.position.y = 2.6; bulle.visible = false;
       const disque = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.08, 20).rotateX(Math.PI / 2), mat(0xf2b544, { e: 0xa86a10, ei: 0.6, m: 0.4, r: 0.35 }), false); bulle.add(disque);
       const anneau = new T.Mesh(new T.TorusGeometry(0.42, 0.05, 6, 24), mat(0xfff0c0, { e: 0xffd27a, ei: 0.8 }), false); bulle.add(anneau);
-      const res = new T.Mesh(BATIMENTS[b.type].produit === "pierres" ? new T.DodecahedronGeometry(0.2, 0) : BATIMENTS[b.type].produit === "brindilles" ? new T.CylinderGeometry(0.06, 0.06, 0.42, 6).rotateZ(0.8) : new T.SphereGeometry(0.19, 10, 8),
-        mat({ rations: 0xd8462a, brindilles: 0x9a6a3a, pierres: 0xb8b8c0 }[BATIMENTS[b.type].produit], { r: 0.6 }), false);
+      const pr = cleProduit(b), forme = () => pr === "pierres" ? new T.DodecahedronGeometry(0.2, 0) : pr === "brindilles" ? new T.CylinderGeometry(0.06, 0.06, 0.42, 6).rotateZ(0.8) : pr === "rations" ? new T.SphereGeometry(0.19, 10, 8) : new T.OctahedronGeometry(0.21, 0);
+      const coul = mat({ rations: 0xd8462a, brindilles: 0x9a6a3a, pierres: 0xb8b8c0, obsidienne: 0x3a2a48, givrite: 0x9fe8ff, corail: 0xff7f8a }[pr], { r: 0.6, e: pr === "givrite" ? 0x3fa8d0 : undefined, ei: pr === "givrite" ? 0.3 : undefined });
+      const res = new T.Mesh(forme(), coul, false);
+      // Un petit tas devant la ferme, qui grossit avec la réserve
+      const tas = [];
+      for (let i = 0; i < 6; i++) { const p = new T.Mesh(forme(), coul); p.scale.setScalar(0.8); p.position.set(0.95 + (i % 3) * 0.2 - (i > 2 ? 0.1 : 0), 0.14 + (i > 2 ? 0.17 : 0), 0.85 + (i % 2) * 0.12); p.rotation.set(i, i * 2, 0); p.visible = false; g.add(p); tas.push(p); }
+      g.userData.tas = tas;
       res.position.z = 0.12; bulle.add(res);
       const zoneB = new T.Mesh(new T.SphereGeometry(0.7, 8, 6), new T.MeshBasicMaterial({ visible: false })); bulle.add(zoneB);
       bulle.userData.action = { type: "recolteTout" };
@@ -186,7 +202,10 @@ function update(dt) {
   // Les bulles de récolte (vérifiées une fois par seconde)
   if (V.t - dernierProd > 1) {
     dernierProd = V.t;
-    for (const [, o] of V.objets) if (o.g.userData.bulle) { majProduction(o.b); o.g.userData.bulle.visible = (o.b.stock || 0) >= 1 && !V.bataille; }
+    for (const [, o] of V.objets) if (o.g.userData.bulle) {
+      majProduction(o.b); o.g.userData.bulle.visible = ((o.b.stock || 0) >= 1 || (o.b.special || 0) >= 1) && !V.bataille;
+      const k = (o.b.stock || 0) / (stockMax(o.b) || 1); o.g.userData.tas.forEach((p, i) => { p.visible = k > 0.04 && i < Math.ceil(k * 6); });
+    }
     verifierVague();
   }
   for (const m of V.marqueurs) { m.rotation.y += dt; m.children[0].material.opacity = 0.45 + Math.sin(V.t * 4) * 0.25; }
@@ -321,13 +340,14 @@ installerAmenagement();
 export { amenager };
 // Pour le mode construction
 export { V as etatVillage, ORDRE, places, cout, combien, maxDe, assez as assezPour, construireIci, ameliorer, recolter };
-export function stockDe(b) { const d = BATIMENTS[b.type]; if (!d.produit) return null; majProduction(b); return { n: Math.floor(b.stock || 0), max: Math.floor(stockMax(b)) }; }
+export function stockDe(b) { const d = BATIMENTS[b.type]; if (!d.produit) return null; majProduction(b); const sp = Math.floor(b.special || 0); return { n: Math.floor(b.stock || 0) + sp, max: Math.floor(stockMax(b)), cle: cleProduit(b) }; }
 export function lancerDefense() { lancerBataille(vil().vague.enAttente || "feu", false); }
 // Ce qu'un niveau apporte : [nom, maintenant, au niveau suivant]
 export function infosNiveau(b, suivant) {
   const d = BATIMENTS[b.type], n = b.niveau, s = n + 1, l = [];
   const duo = (nom, f) => l.push([nom, f(n), suivant ? f(s) : undefined]);
-  if (d.produit) { duo("Production", (x) => `${d.parHeure * x} ${MATERIAUX[d.produit].nom.toLowerCase()} par heure`); duo("Réserve", (x) => Math.floor(d.stock * x * bonusEntrepot())); }
+  if (d.produit) { duo("Production", (x) => `${parJour(d.parHeure * x)} ${nomRes(cleProduit(b))} par jour`); duo("Réserve", (x) => Math.floor(d.stock * x * bonusEntrepot())); }
+  if (b.type === "verger") duo(MATERIAUX[SOURCES[b.ile].nourriture].nom, (x) => niveauSource(b.ile) ? `${parJour(vitesseSpeciale(b, x))} par jour` : "source endormie");
   if (d.tour) { duo("Dégâts", (x) => Math.round(d.tour.degats * (1 + 0.35 * (x - 1)))); l.push(["Portée", d.tour.portee.toFixed(1)]); }
   if (b.type === "entrepot") duo("Place pour chaque ressource", (x) => capacite("brindilles") + CAPACITE_NIVEAU * (x - n));
   duo("Solidité", (x) => Math.round(d.pv * (1 + 0.3 * (x - 1))));
@@ -382,12 +402,15 @@ function ficheBatiment(uid) {
   if (d.produit) {
     majProduction(b);
     const n = Math.floor(b.stock || 0), max = Math.floor(stockMax(b));
-    contenu.push(el("div", { class: "ligne", style: { display: "grid", gridTemplateColumns: "60px 1fr auto", gap: "8px", alignItems: "center", fontSize: "12px" } }, el("span", { class: "etiquette" }, "Réserve"), barre(n, max), el("span", { class: "num" }, `${n}/${max}`)),
-      el("p", { class: "info" }, `Produit ${d.parHeure * b.niveau} ${MATERIAUX[d.produit].nom.toLowerCase()} par heure.`),
-      el("button", { class: "btn principal petit", disabled: n < 1, onclick: () => recolter(b.uid) }, icone(d.produit), `Récolter ${n}`));
+    const cle = cleProduit(b), sp = Math.floor(b.special || 0), spMax = Math.floor(specialMax(b)), nour = SOURCES[b.ile].nourriture;
+    const ligne = (nom, v, m) => el("div", { class: "ligne", style: { display: "grid", gridTemplateColumns: "60px 1fr auto", gap: "8px", alignItems: "center", fontSize: "12px" } }, el("span", { class: "etiquette" }, nom), barre(v, m), el("span", { class: "num" }, `${v}/${m}`));
+    contenu.push(ligne("Réserve", n, max), el("p", { class: "info" }, `Produit ${parJour(d.parHeure * b.niveau)} ${nomRes(cle)} par jour.`));
+    if (b.type === "verger") contenu.push(spMax ? ligne(MATERIAUX[nour].nom, sp, spMax) : null,
+      el("p", { class: "info" }, spMax ? `La source de l'île fait pousser ${parJour(vitesseSpeciale(b))} ${nomRes(nour)} par jour ici.` : `Réveille la source magique de l'île pour qu'il fasse aussi pousser des ${nomRes(nour)}.`));
+    contenu.push(el("button", { class: "btn principal petit", disabled: n + sp < 1, onclick: () => recolter(b.uid) }, icone(cle), `Récolter ${n + sp}`));
   }
   if (d.tour) contenu.push(el("p", { class: "info" }, `Dégâts ${Math.round(d.tour.degats * (1 + 0.35 * (b.niveau - 1)))} · portée ${d.tour.portee.toFixed(1)} · un tir toutes les ${d.tour.cadence.toFixed(1)} s.`));
-  if (b.type === "entrepot") contenu.push(el("p", { class: "info" }, `Tu peux garder ${capacite("brindilles")} de chaque ressource (${150} + ${CAPACITE_NIVEAU} × ${niveauxEntrepot()} niveaux d'entrepôt). Réserves des fermes × ${bonusEntrepot().toFixed(1)}, ${Math.round(protection() * 100)} % de tes biens protégés des pillards.`));
+  if (b.type === "entrepot") contenu.push(el("p", { class: "info" }, `Tu peux garder ${capacite("brindilles")} de chaque ressource (${150} + ${CAPACITE_NIVEAU} × ${niveauxEntrepot()} niveaux d'entrepôt). Réserves des fermes × ${bonusEntrepot().toFixed(1)}, ${Math.round(protection() * 100)} % de tes biens protégés quand on t'attaque.`));
   const nh = niveauHotel();
   const maxNiv = b.type === "hotel" ? d.max : nh;
   if (b.niveau < maxNiv) {
@@ -401,20 +424,32 @@ function ficheBatiment(uid) {
 // Vider toutes les fermes d'un coup (en touchant l'icône au-dessus de n'importe laquelle)
 function recolterTout() {
   const total = {}, pleins = new Set();
-  changer((s) => { for (const b of s.village.batiments) { const d = BATIMENTS[b.type]; if (!d.produit) continue; majProduction(b); const n = Math.min(Math.floor(b.stock), placeLibre(d.produit)); if (Math.floor(b.stock) >= 1 && n < 1) pleins.add(d.produit); if (n < 1) continue; s.ressources[d.produit] = (s.ressources[d.produit] || 0) + n; b.stock -= n; total[d.produit] = (total[d.produit] || 0) + n; } });
+  changer((s) => { for (const b of s.village.batiments) { if (!BATIMENTS[b.type].produit) continue; majProduction(b); vider(s, b, total, pleins); } });
   const l = Object.entries(total);
   if (!l.length) { if (pleins.size) { Son.erreur(); toast(`Entrepôts pleins : ${[...pleins].map((k) => MATERIAUX[k].nom.toLowerCase()).join(", ")}. Améliore-les pour garder plus.`, "mal"); } return; }
   Son.recolte("bois"); setTimeout(() => Son.recolte("pierre"), 120);
   for (const [, o] of V.objets) if (o.g.userData.bulle && o.g.userData.bulle.visible) { particule(o.g.parent, o.g.position.clone().add(new T.Vector3(0, 2.6, 0)), 0xf2b544, new T.Vector3(0, 2, 0), { vie: 0.8, taille: 1.4, e: true }); o.g.userData.bulle.visible = false; }
   toast(l.map(([k, n]) => `+${n} ${MATERIAUX[k].nom.toLowerCase()}`).join(" · "), "bon");
 }
+// Vide la réserve d'une ferme (et la nourriture spéciale d'un verger) dans la limite des entrepôts
+function vider(s, b, total, pleins) {
+  const pots = [[cleProduit(b), "stock"]];
+  if (b.type === "verger") pots.push([SOURCES[b.ile].nourriture, "special"]);
+  for (const [k, champ] of pots) {
+    const dispo = Math.floor(b[champ] || 0), n = Math.min(dispo, placeLibre(k));
+    if (dispo >= 1 && n < 1) pleins.add(k);
+    if (n < 1) continue;
+    s.ressources[k] = (s.ressources[k] || 0) + n; b[champ] -= n; total[k] = (total[k] || 0) + n;
+  }
+}
 extensions.action.recolteTout = () => { if (V.bataille || V.amenager) return; recolterTout(); };
 function recolter(uid, plan = false) {
-  let n = 0, quoi = "";
-  changer((s) => { const b = s.village.batiments.find((x) => x.uid === uid); majProduction(b); quoi = BATIMENTS[b.type].produit; n = Math.min(Math.floor(b.stock), placeLibre(quoi)); s.ressources[quoi] = (s.ressources[quoi] || 0) + n; b.stock -= n; });
-  if (!n) { Son.erreur(); toast("Entrepôts pleins : améliore-les pour garder plus de ressources.", "mal"); return; }
-  Son.recolte(quoi === "pierres" ? "pierre" : "bois");
-  toast(`+${n} ${MATERIAUX[quoi].nom.toLowerCase()}`, "bon");
+  const total = {}, pleins = new Set();
+  changer((s) => { const b = s.village.batiments.find((x) => x.uid === uid); majProduction(b); vider(s, b, total, pleins); });
+  const l = Object.entries(total);
+  if (!l.length) { Son.erreur(); toast("Entrepôts pleins : améliore-les pour garder plus de ressources.", "mal"); return; }
+  Son.recolte(total.pierres || total.obsidienne || total.givrite || total.corail ? "pierre" : "bois");
+  toast(l.map(([k, n]) => `+${n} ${nomRes(k)}`).join(" · "), "bon");
   if (!plan) ficheBatiment(uid);
 }
 function ameliorer(uid, plan = false) {

@@ -125,7 +125,6 @@ function particules(pos, couleur, n, force = 1.5, vie = 0.7, taille = 0.07) {
   }
 }
 function projectile(dep, cible, degats, couleur, opts = {}) {
-  if (opts.type) (A.nbTirs || (A.nbTirs = {}))[opts.type] = (A.nbTirs[opts.type] || 0) + 1;
   const boule = A.muet ? { position: new T.Vector3() } : mesh(new T.IcosahedronGeometry(opts.gros ? 0.24 : 0.16, 1), mat(couleur, { e: couleur, ei: 1.3 }), false);
   boule.position.copy(dep); if (!A.muet) A.scene.add(boule);
   A.tirs.push({ boule, dep: dep.clone(), cible, degats, couleur, t: 0, duree: opts.duree || 0.45, type: opts.type, source: opts.source, arc: opts.arc ?? 0.6 });

@@ -183,6 +183,28 @@ F.scierie = (k) => {
   if (n >= 4) { for (const x of [-0.85, 0.35]) k.cyl(0.1, 0.12, 1.3, m.pierre, x, 0, 0.42, 6); k.drapeau(0.35, 1.3, 0.42, 0.6); }
   if (n === 5) { k.boite(1.6, 0.06, 0.08, m.or, -0.25, 1.82, -0.15); k.couronne(-0.25, 2.25, -0.15, 0.18); }
 };
+// ---------- Mine : une galerie dans un rocher, avec des cristaux de la roche de l'île ----------
+F.mine = (k) => {
+  const { n, m, elx } = k;
+  const roche = mat({ feu: 0x3a2a30, glace: 0x8aa8c0, eau: 0x9a6a6a }[elx] || 0x6a645a, { r: 0.95 });
+  // Le rocher et l'entrée
+  k.fixe(new T.DodecahedronGeometry(0.95 + n * 0.06, 0), roche, 0, 0.55, -0.25, 0.3, 0.6, 0);
+  k.fixe(new T.DodecahedronGeometry(0.6, 0), m.pierreFoncee, 0.7, 0.35, -0.5, 1, 0.2, 0);
+  for (const s of [-1, 1]) k.boite(0.12, 0.8, 0.14, n >= 3 ? m.metal : m.boisFonce, s * 0.32, 0, 0.62);
+  k.boite(0.82, 0.12, 0.16, n >= 3 ? m.metal : m.boisFonce, 0, 0.8, 0.62);
+  k.boite(0.52, 0.76, 0.05, m.noir, 0, 0, 0.6);
+  const l = k.lumiere({ feu: 0xff7a3a, glace: 0x8fdcff, eau: 0x4af0e0 }[elx] || 0xffb060, 0.6, 2.2, 0, 0.45, 0.85); k.anims.push((t) => { l.intensity = 0.5 + Math.sin(t * 7) * 0.12; });
+  // Cristaux qui sortent du rocher (plus nombreux avec le niveau)
+  for (let i = 0; i < 2 + n; i++) { const a = i * 1.7; k.fixe(new T.OctahedronGeometry(0.12 + (i % 2) * 0.05, 0), m.cristal, Math.cos(a) * 0.75, 0.5 + (i % 3) * 0.3, -0.25 + Math.sin(a) * 0.6, 0.3, a, 0.4); }
+  // Rails et wagonnet qui sort de la galerie
+  for (const s of [-0.12, 0.12]) k.boite(0.03, 0.03, 1.2, m.metal, s, 0, 1.1);
+  const w = k.groupe(0, 0.06, 1.1);
+  { const c = new T.Mesh(new T.BoxGeometry(0.3, 0.18, 0.34), n >= 4 ? m.metal : m.bois); c.position.y = 0.12; w.add(c); for (let i = 0; i < 3; i++) { const p = new T.Mesh(new T.OctahedronGeometry(0.07, 0), m.cristal); p.position.set((i - 1) * 0.08, 0.25, 0); w.add(p); } }
+  k.anims.push((t) => { w.position.z = 0.95 + Math.max(0, Math.sin(t * 0.7)) * 0.45; });
+  if (n >= 2) k.drapeau(-0.6, 0.2, 0.6, 0.7);
+  if (n >= 4) k.fumee(0.5, 1.3, -0.3);
+  if (n === 5) k.couronne(0, 1.85, -0.25);
+};
 // ---------- Carrière : pioche → wagonnet → grue → galerie → veine de cristal ----------
 F.carriere = (k) => {
   const { n, m, elx } = k;

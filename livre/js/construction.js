@@ -240,7 +240,7 @@ function panneauBatiment() {
   const st = stockDe(b);
   dom.bas.append(el("div", { class: "cs-info" }, ...infosNiveau(b, peut).map(([nom, a, z]) => el("span", {}, `${nom} : ${a}`, z !== undefined && z !== a ? el("em", {}, ` → ${z}`) : null))));
   const act = el("div", { class: "cs-actions" });
-  if (st && st.n >= 1) act.append(el("button", { class: "btn petit", onclick: () => { recolter(b.uid, true); rendre(); } }, icone(d.produit), `Récolter ${st.n}`));
+  if (st && st.n >= 1) act.append(el("button", { class: "btn petit", onclick: () => { recolter(b.uid, true); rendre(); } }, icone(st.cle), `Récolter ${st.n}`));
   if (peut) {
     const c = cout(b.type, suiv), ok = assezPour(c);
     act.prepend(el("button", { class: "btn principal", disabled: !ok, onclick: () => { ameliorer(b.uid, true); rendre(); } }, ok ? `Améliorer au niveau ${suiv}` : "Il manque des ressources"));

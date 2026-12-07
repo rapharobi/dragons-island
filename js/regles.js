@@ -67,6 +67,9 @@ export const SOURCES = {
   glace: { cle: "glaciarque", nomCle: "dragon glacier", noms: ["Crevasse gelée", "Glacier", "Glacier bleu", "Glacier ancestral"], nourriture: "rations_glace", verbe: "Éveiller le glacier" },
   eau: { cle: "abyssor", nomCle: "léviathan", noms: ["Gouffre endormi", "Tourbillon", "Grand tourbillon", "Tourbillon ancestral"], nourriture: "rations_eau", verbe: "Ouvrir le tourbillon" },
 };
+// Bêta 0.24 : la source ne produit plus seule, elle fait pousser sa nourriture dans les vergers de son île
+// (par heure et par niveau de verger, selon le niveau de la source)
+export const NOURRITURE_SOURCE = [0, 0.4, 0.8, 1.3];
 export const PRODUCTION_SOURCE = [{ parHeure: 0, max: 0 }, { parHeure: 6, max: 24 }, { parHeure: 15, max: 60 }, { parHeure: 30, max: 150 }];
 export const CONDITIONS_SOURCE = [null, null, { nombre: 3, niveau: 5 }, { nombre: 7, niveau: 15 }];
 export const XP_RATION_ELEMENT = 40;
