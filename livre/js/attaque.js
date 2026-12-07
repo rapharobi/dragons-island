@@ -40,9 +40,11 @@ styles("attaque", `
 .at-carte.pose { opacity: .35; }
 .at-carte .vol { position: absolute; top: 3px; right: 5px; font-size: 11px; }
 .at-iles { position: fixed; inset: 0; pointer-events: none; z-index: 17; }
-.at-ile { position: absolute; transform: translate(-50%, -50%); padding: 4px 9px; border-radius: 999px; font: 600 11px var(--mono); background: rgba(14,12,24,.8); border: 1px solid var(--trait); white-space: nowrap; }
+.at-ile { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; padding: 4px 9px; border-radius: 999px; font: 600 11px var(--mono); background: rgba(14,12,24,.8); border: 1px solid var(--trait); white-space: nowrap; }
 .at-ile.bon { border-color: #6fd68a; color: #b8f0c8; box-shadow: 0 0 14px rgba(111,214,138,.4); }
 .at-ile.mal { border-color: #ff8a8a; color: #ffc8c8; }
+.at-ile.vue { background: rgba(242,181,68,.92); color: #1a1208; border-color: #f2b544; }
+.at-ile.ferme { opacity: .62; filter: grayscale(.7); }
 .at-sorts { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
 .at-mana { flex: none; display: grid; gap: 2px; font: 700 11px var(--mono); color: #b8d8ff; min-width: 56px; }
 .at-mana i { display: block; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #4a8aff, #b48aff); }
@@ -149,6 +151,8 @@ function demarrer(ctx, dragons, opts, nom, v) {
   A.reserve = dragons.map((d) => ({ d, pose: false }));
   A.mana = Math.min(MANA_MAX, 4 + bonusMage().magie); A.sort = null;
   A.choisi = 0;
+  // Village : on choisit d'abord son île de départ ; les autres s'ouvrent quand un de leurs bâtiments tombe
+  A.ileDepart = null; A.ileVue = null; A.ouvertes = new Set();
   for (const b of A.bats) { b.barre = barre3D(b.mur ? 1.6 : 1.2); b.barre.position.y = b.hautBarre || 2.8; b.g.add(b.barre); b.barre.visible = !b.mur; }
   A.couvoir.barre = barre3D(3); A.couvoir.barre.position.y = A.couvoir.hautBarre; A.couvoir.g.add(A.couvoir.barre);
   placerDefenseurs();
@@ -164,7 +168,7 @@ function demarrer(ctx, dragons, opts, nom, v) {
   A.bandeau = el("div", { class: "at-bandeau panneau" }); ui.append(A.bandeau);
   A.calque = el("div", { class: "at-iles" }); ui.append(A.calque);
   A.etiqs = {};
-  if (A.terrain.iles) for (const elx of ELS) { const e = el("div", { class: "at-ile" }); A.calque.append(e); A.etiqs[elx] = e; }
+  if (A.terrain.iles) for (const elx of ELS) { const e = el("div", { class: "at-ile", onclick: () => { if (A && !A.pause) voirIle(elx); } }); A.calque.append(e); A.etiqs[elx] = e; }
   A.plateau = el("div", { class: "at-plateau panneau" }); ui.append(A.plateau);
   installerToucher();
   majPlateau(); majBandeau();
@@ -313,7 +317,7 @@ function majPlateau() {
   p.append(sorts);
   if (A.sort) { const s = SORTS.find((x) => x.id === A.sort); p.append(el("div", { class: "aide", style: { color: "#d8c8ff" } }, `${s.i} ${s.nom} : touche l'endroit visé. ${s.texte}`)); }
   else p.append(el("div", { class: "aide" }, restants
-    ? sel && !sel.pose ? `${A.terrain.iles ? `Touche une île pour y poser ${PAR_ID[sel.d.id].nom}. En vert : son élément domine (+40 %).` : `Touche le sol devant les remparts pour y poser ${PAR_ID[sel.d.id].nom}.`}` : "Choisis un dragon, puis touche le champ de bataille."
+    ? sel && !sel.pose ? aidePose(PAR_ID[sel.d.id].nom) : "Choisis un dragon, puis touche le champ de bataille."
     : "Tous tes dragons sont posés. Touche un bâtiment pour qu'ils le visent."));
   const l = el("div", { class: "at-cartes" });
   A.reserve.forEach((r, i) => {
@@ -340,6 +344,67 @@ function bilan() {
   const etoiles = (pct >= 50 ? 1 : 0) + (A.couvoir.pv <= 0 ? 1 : 0) + (detruits === tout.length ? 1 : 0);
   return { pct, etoiles, detruits, total: tout.length };
 }
+const nomIle = (z) => (z === "centre" ? "l'île Mère" : z === "eau" ? "l'île d'Eau" : z === "feu" ? "l'île de Feu" : "l'île de Glace");
+function aidePose(nom) {
+  if (!A.terrain.iles) return `Touche le sol devant les remparts pour y poser ${nom}.`;
+  if (!A.ileDepart) return A.ileVue ? `Touche ${nomIle(A.ileVue)} pour y poser ${nom}, ou une autre île pour changer.` : "Touche une île pour la voir de près. En vert : ton dragon y frappe plus fort.";
+  return `Pose ${nom} sur ${[...A.ouvertes].map(nomIle).join(", ")}. Fais tomber un bâtiment d'une autre île pour l'ouvrir.`;
+}
+// La caméra se pose sur une île (avant le premier dragon, on peut en changer)
+function voirIle(z) {
+  if (!A.terrain.iles || !A.terrain.iles[z]) return;
+  A.ileVue = z; A.toucheA = A.tv;
+  const c = A.terrain.iles[z].c.clone(); c.y = Math.max(0, c.y);
+  A.orbite.douceur = 4;
+  A.orbite.viser(c, A.vue.dist * 0.42, Math.atan2(c.x, c.z), Math.min(1.15, A.vue.phi + 0.12));
+  Son.clic(); majPlateau();
+}
+// Peut-on poser ici ? (null = oui, sinon la raison)
+function refusPose(p) {
+  if (!A.terrain.iles) return A.terrain.peutPoser(p);
+  const z = zoneDe(p);
+  if (z === "centre") return A.ouvertes.has("centre") ? null : "L'île Mère s'ouvre quand une deuxième île est ouverte.";
+  const base = A.terrain.peutPoser(p);
+  if (base) return base;
+  if (A.ileDepart && !A.ouvertes.has(z)) return `${nomIle(z)[0].toUpperCase() + nomIle(z).slice(1)} est fermée : fais tomber un de ses bâtiments.`;
+  return null;
+}
+// Un dragon ne se pose jamais sur un autre : on cherche la place libre la plus proche
+function placeLibre(pos) {
+  const occupe = (q) => A.unites.some((u) => u.pv > 0 && Math.hypot(u.m.position.x - q.x, u.m.position.z - q.z) < 1.7);
+  if (!occupe(pos)) return pos;
+  for (let r = 1.7; r < 7; r += 0.8) for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2 + r, q = pos.clone(); q.x += Math.cos(a) * r; q.z += Math.sin(a) * r;
+    if (!refusPose(q) && !occupe(q)) { q.y = A.terrain.sol(q.x, q.z); return q; }
+  }
+  return pos;
+}
+// Un bâtiment tombé ouvre son île ; deux îles ouvertes ouvrent l'île Mère
+function ouvrirIles() {
+  if (!A.terrain.iles || !A.ileDepart) return;
+  for (const b of A.bats) if (b.pv <= 0 && !b.ouvre) {
+    b.ouvre = true;
+    if (!A.ouvertes.has(b.ile)) { A.ouvertes.add(b.ile); toast(`${nomIle(b.ile)[0].toUpperCase() + nomIle(b.ile).slice(1)} est ouverte : pose-y tes dragons !`, "bon"); Son.ok(); majPlateau(); }
+  }
+  if (!A.ouvertes.has("centre") && [...A.ouvertes].filter((z) => z !== "centre").length >= 2) { A.ouvertes.add("centre"); toast("L'île Mère est ouverte !", "bon"); majPlateau(); }
+}
+// Les dragons s'écartent les uns des autres : jamais deux au même endroit
+function separer() {
+  const l = [...A.unites, ...A.defenseurs].filter((u) => u.pv > 0 && !(u.arrivee > 0) && u.pontY === undefined);
+  for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+    const a = l[i], b = l[j];
+    if (!!a.vol !== !!b.vol) continue;
+    const pa = a.m.position, pb = b.m.position, dx = pb.x - pa.x, dz = pb.z - pa.z, d = Math.hypot(dx, dz), min = ((a.taille || 1) + (b.taille || 1)) * 0.3 + 0.5;
+    if (d >= min) continue;
+    const nx = d > 1e-4 ? dx / d : Math.cos(i * 2.4 + j), nz = d > 1e-4 ? dz / d : Math.sin(i * 2.4 + j), k = (min - d) * 0.5;
+    pousser(a, -nx * k, -nz * k); pousser(b, nx * k, nz * k);
+  }
+}
+function pousser(u, x, z) {
+  const p = u.m.position, avant = zoneDe(p);
+  p.x += x; p.z += z;
+  if (!u.vol && zoneDe(p) !== avant) { p.x -= x; p.z -= z; }
+}
 function majEtiquettes() {
   const sel = A.reserve[A.choisi];
   const elx0 = sel && !sel.pose ? PAR_ID[sel.d.id].element : null;
@@ -351,8 +416,9 @@ function majEtiquettes() {
     const demi = e.offsetWidth / 2 + 6;
     e.style.left = Math.round(Math.max(demi, Math.min(window.innerWidth - demi, p.x))) + "px"; e.style.top = Math.round(p.y) + "px";
     const bon = domine(elx0, elx), mal = domine(elx, elx0);
-    e.className = "at-ile" + (bon ? " bon" : mal ? " mal" : "");
-    const txt = `Île ${elx === "eau" ? "d'Eau" : elx === "feu" ? "de Feu" : "de Glace"}${bon ? " · +40 %" : mal ? " · défavorable" : ""}`;
+    const ferme = A.ileDepart && !A.ouvertes.has(elx);
+    e.className = "at-ile" + (ferme ? " ferme" : !A.ileDepart && A.ileVue === elx ? " vue" : bon ? " bon" : mal ? " mal" : "");
+    const txt = `${ferme ? "🔒 " : ""}Île ${elx === "eau" ? "d'Eau" : elx === "feu" ? "de Feu" : "de Glace"}${bon ? " · +40 %" : mal ? " · défavorable" : ""}`;
     if (e.dataset.k !== txt) { e.dataset.k = txt; e.innerHTML = ""; e.append(logo(elx, 15), " " + txt); }
   }
 }
@@ -383,15 +449,19 @@ function installerToucher() {
     if (!sel || sel.pose) return;
     for (const h of hits) {
       if (h.object.isPoints || h.point.y < -5 || h.object.material && h.object.material.visible === false) continue;
-      const non = A.terrain.peutPoser(h.point);
+      // Avant le premier dragon : toucher une île la montre de près, la toucher encore y pose
+      const z = zoneDe(h.point).replace("pont:", "");
+      if (A.terrain.iles && !A.ileDepart && ELS.includes(z) && A.ileVue !== z) { voirIle(z); return; }
+      const non = refusPose(h.point);
       if (non) { toast(non, "mal"); return; }
-      poser(sel, h.point.clone());
+      poser(sel, placeLibre(h.point.clone()));
       return;
     }
   });
 }
 function poser(sel, pos) {
   sel.pose = true;
+  if (A.terrain.iles && !A.ileDepart) { A.ileDepart = zoneDe(pos); A.ouvertes.add(A.ileDepart); }
   const u = creerUnite(sel.d.id, sel.d.niveau, "moi", { d: sel.d, ul: sel.d.ul, stade: stadeEffectif(sel.d) });
   u.m.position.copy(au(pos, 9));
   u.arrivee = 0.7;
@@ -455,6 +525,8 @@ function majAttaque(dt) {
   for (const u of A.defenseurs) majUnite(u, dt, [], miens, cam);
   majDefenses(dt, miens);
   majTirs(dt);
+  separer();
+  ouvrirIles();
   // Fin : tout est détruit, plus de dragons (après la pose), ou le temps est écoulé
   const { detruits, total } = bilan();
   const plusPersonne = A.reserve.every((r) => r.pose) && !miens.length;

@@ -57,7 +57,9 @@ body.ecran-iles .iles-choix .btn { padding: 6px 10px; font-size: 12px; }
 .bandeau-placement { position: fixed; z-index: 18; top: calc(var(--hud) + var(--tuto, 0px) + 54px); left: 50%; transform: translateX(-50%); padding: 10px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; width: min(560px, calc(100vw - 32px)); text-align: center; }
 .fleche-fiche { position: fixed; z-index: 17; width: 34px; height: 52px; border-radius: 12px; border: 1px solid var(--trait-fort); background: rgba(13,14,19,.86); color: var(--ambre); font-size: 30px; line-height: 1; display: grid; place-items: center; padding: 0 0 4px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 .fleche-fiche.g { left: 5px; } .fleche-fiche.d { right: 5px; }
-@media (max-width: 560px) { .fiche-ile.avec-fleches { left: 44px !important; right: 44px !important; } }
+@media (max-width: 560px) { .fiche-ile.avec-fleches { left: 36px !important; right: 36px !important; } }
+@media (max-width: 420px) { .fiche-ile.avec-fleches { padding: 12px 10px 12px; } .fleche-fiche { width: 28px; } .fleche-fiche.g { left: 4px; } .fleche-fiche.d { right: 4px; } .fiche-ile .fd-actions { gap: 4px; } .fiche-ile .fd-b { font-size: 9px; letter-spacing: -.2px; padding: 7px 0 6px; } }
+.fd-b > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 561px) { .fleche-fiche.g { left: auto; right: calc(var(--bord-d) + min(380px, calc(100vw - 32px)) + 6px); } .fleche-fiche.d { right: calc(var(--bord-d) - 40px); } }
 .fiche-rang { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 12px; }
 .pil.ul { border-color: #d8b0ff; color: #e8ccff; background: rgba(170,110,255,.16); }
@@ -117,8 +119,8 @@ body.ecran-iles .iles-choix .btn { padding: 6px 10px; font-size: 12px; }
 .fd-tete { display: flex; align-items: center; gap: 9px; } .fd-tete h3 { font-size: 21px; } .fd-tete .num { color: var(--ambre); font-size: 13px; }
 .fd-tete .fermer-fiche { margin-left: auto; }
 .fd-jauges { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 9px; font: 600 11px var(--mono); color: var(--doux); } .fd-jauges > div { display: grid; gap: 4px; } .fd-jauges .barre { height: 6px; }
-.fd-actions { display: flex; gap: 7px; margin-top: 11px; overflow-x: auto; scrollbar-width: none; padding: 5px 4px 1px 0; } .fd-actions::-webkit-scrollbar { display: none; }
-.fd-b { position: relative; flex: 1 0 54px; display: grid; justify-items: center; gap: 2px; padding: 8px 2px 7px; border-radius: 14px; border: 1px solid var(--trait); background: rgba(255,255,255,.05); font: 600 10.5px var(--corps); color: var(--texte); transition: transform .12s cubic-bezier(.2,1.6,.4,1), background .15s; }
+.fd-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 11px; padding: 5px 2px 1px 0; touch-action: manipulation; }
+.fd-b { position: relative; min-width: 0; white-space: nowrap; overflow: visible; text-overflow: ellipsis; display: grid; justify-items: center; gap: 2px; padding: 8px 2px 7px; border-radius: 14px; border: 1px solid var(--trait); background: rgba(255,255,255,.05); font: 600 10.5px var(--corps); color: var(--texte); transition: transform .12s cubic-bezier(.2,1.6,.4,1), background .15s; }
 .fd-b i { font-style: normal; font-size: 20px; line-height: 24px; height: 24px; } .fd-b i svg { width: 22px; height: 22px; }
 .fd-b:active { transform: scale(.9); } .fd-b[disabled] { opacity: .38; } .fd-b.actif { border-color: var(--ambre); background: rgba(242,181,68,.16); } .fd-b.vif { border-color: var(--ambre); background: rgba(242,181,68,.2); animation: fd-vif 1.5s ease-in-out infinite; }
 .fd-b u { position: absolute; top: -5px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; text-decoration: none; font: 700 10px/17px var(--mono); background: #2c2838; border: 1px solid var(--trait-fort); }
@@ -1793,7 +1795,8 @@ function flechesFiche(d) {
   placerFleches();
   // Glisser le doigt sur la fiche pour changer de dragon
   let x0 = null, y0 = 0;
-  ficheUI.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  // Un geste parti des boutons ou d'un panneau ouvert ne change jamais de dragon
+  ficheUI.addEventListener("touchstart", (e) => { if (e.target.closest && e.target.closest(".fd-actions, .fd-sous, button, input, select, .nid-bloc")) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   ficheUI.addEventListener("touchend", (e) => {
     if (x0 === null) return;
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
@@ -1826,7 +1829,7 @@ function ficheDragon(d) {
   if (n0.besoin) f.append(blocNid(d, { ...optsNid, deplacer: null }));
   const faim = d.pv < max || maintenant() - d.repas >= 12 * 3600e3, percee = attendPercee(d), nEl = e.ressources[cleEl] || 0;
   const bascule = (k) => { Son.clic(); vueFiche.onglet = vueFiche.onglet === k ? null : k; ficheDragon(d); };
-  const bt = (ic, nom, clic, o = {}) => el("button", { class: "fd-b" + (o.vif ? " vif" : "") + (o.actif ? " actif" : ""), disabled: !!o.non, title: o.titre || nom, onclick: clic }, el("i", {}, ic), nom, o.n !== undefined ? el("u", {}, o.n) : null);
+  const bt = (ic, nom, clic, o = {}) => el("button", { class: "fd-b" + (o.vif ? " vif" : "") + (o.actif ? " actif" : ""), disabled: !!o.non, title: o.titre || nom, onclick: clic }, el("i", {}, ic), el("span", {}, nom), o.n !== undefined ? el("u", {}, o.n) : null);
   f.append(el("div", { class: "fd-actions" },
     bt(icone("rations"), "Nourrir", () => {
       let res; changer(() => { res = nourrir(d); });
@@ -1888,5 +1891,5 @@ function ficheSource(elx) {
 }
 
 export function rafraichir() { if (D) synchroniser(); }
-export { souffler, particule, fermerFiche, majBoutons, nouvelleFiche, enTete, ctxJeuIles };
+export { souffler, particule, fermerFiche, majBoutons, nouvelleFiche, enTete, ctxJeuIles, voirDragon };
 function ctxJeuIles() { return ctxJeu; }
