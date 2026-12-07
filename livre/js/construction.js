@@ -216,9 +216,9 @@ function panneauIle(elx) {
     el("button", { class: "btn petit", onclick: () => { Son.clic(); S.deplacer = true; S.type = S.place = null; enleverFantome(); amenager(true, true); rendre(); } }, "↔ Déplacer")));
   const rang = el("div", { class: "cs-rang" });
   for (const type of ORDRE) {
-    const n = combien(type), max = maxDe(type), c = cout(type, 1), plein = n >= max;
-    rang.append(el("button", { class: `cs-carte ${S.type === type ? "choisi" : ""} ${plein ? "non" : ""}`, onclick: () => { Son.clic(); if (plein) { toast(`Déjà ${n} sur ${max} : améliore l'île Mère pour en construire plus.`, "mal"); return; } S.type = S.type === type ? null : type; poserFantome(); rendre(); } },
-      image(type, 1, elx), el("b", {}, BATIMENTS[type].nom), el("small", {}, plein ? `${n}/${max} · complet` : `${n}/${max}`), couts(c)));
+    const n = combien(type), max = maxDe(type), c = cout(type, 1), plein = n >= max, verrou = (BATIMENTS[type].debloque || 0) > nh ? BATIMENTS[type].debloque : 0;
+    rang.append(el("button", { class: `cs-carte ${S.type === type ? "choisi" : ""} ${plein ? "non" : ""}`, onclick: () => { Son.clic(); if (plein) { toast(verrou ? `Se débloque au niveau ${verrou} de l'île Mère.` : `Déjà ${n} sur ${max} : améliore l'île Mère pour en construire plus.`, "mal"); return; } S.type = S.type === type ? null : type; poserFantome(); rendre(); } },
+      image(type, 1, elx), el("b", {}, BATIMENTS[type].nom), el("small", {}, verrou ? `🔒 île Mère ${verrou}` : plein ? `${n}/${max} · complet` : `${n}/${max}`), couts(c)));
   }
   dom.bas.append(rang);
   if (S.type) {

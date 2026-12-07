@@ -29,9 +29,12 @@ export const BATIMENTS = {
   carriere: { nom: "Carrière", desc: "Produit des pierres toutes seules.", pv: 180, base: { brindilles: 25, pierres: 10 }, produit: "pierres", parHeure: 5, stock: 40 },
   tourLave: { nom: "Tour de lave", desc: "Lance des boules de lave qui brûlent l'ennemi touché et ceux qui l'entourent.", pv: 300, base: { brindilles: 20, pierres: 45 }, mat: "obsidienne", tour: { portee: 4.6, cadence: 1.6, degats: 16, couleur: 0xff5a0a } },
   tourGivre: { nom: "Tour de givre", desc: "Tire des éclats de glace qui ralentissent l'ennemi.", pv: 300, base: { brindilles: 20, pierres: 45 }, mat: "givrite", tour: { portee: 5, cadence: 1.1, degats: 9, couleur: 0x9fe8ff } },
+  baliste: { nom: "Baliste anti-vol", desc: "Un grand arc à carreaux qui ne vise que les dragons en vol, de très loin et très fort.", pv: 280, base: { brindilles: 50, pierres: 60 }, debloque: 3, tour: { portee: 7, cadence: 2.2, degats: 30, couleur: 0xf0e0b8, vol: true } },
+  piege: { nom: "Piège à dragons", desc: "Caché dans le sol : il se referme sur le premier dragon qui marche dessus, le blesse et l'immobilise 3 s. Il se réarme tout seul.", pv: 120, base: { brindilles: 40, pierres: 40 }, debloque: 4, piege: { rayon: 1.3, degats: 55, prise: 3, rearme: 12 } },
+  totem: { nom: "Totem de foudre", desc: "Un éclair qui rebondit de dragon en dragon, jusqu'à 4 à la suite.", pv: 320, base: { brindilles: 70, pierres: 80 }, debloque: 5, tour: { portee: 5.2, cadence: 2.4, degats: 20, couleur: 0xc8a8ff, chaine: 4 } },
   tourEau: { nom: "Tour à jets d'eau", desc: "Un jet puissant qui repousse l'ennemi loin des bâtiments.", pv: 300, base: { brindilles: 20, pierres: 45 }, mat: "corail", tour: { portee: 4.2, cadence: 1.3, degats: 11, couleur: 0x48c8e0 } },
 };
-const ORDRE = ["entrepot", "verger", "scierie", "carriere", "tourLave", "tourGivre", "tourEau"];
+const ORDRE = ["entrepot", "verger", "scierie", "carriere", "tourLave", "tourGivre", "tourEau", "baliste", "piege", "totem"];
 // Le village s'ouvre avec le chapitre d'histoire « Un village s'éveille » (couvoir niveau 2)
 const ouvert = () => !!(E() && E().recits && E().recits.village);
 function vil() { const e = E(); if (!e.village) e.village = { batiments: [], vague: { numero: 1, prochaine: null, enAttente: null }, compteur: 0 }; return e.village; }
@@ -51,7 +54,13 @@ function assez(c) { const r = E().ressources; return Object.entries(c).every(([k
 function payer(s, c) { for (const [k, v] of Object.entries(c)) s.ressources[k] -= v; }
 const texteCout = (c) => Object.entries(c).map(([k, v]) => `${v} ${(MATERIAUX[k] ? MATERIAUX[k].nom : k).toLowerCase()}`).join(", ");
 function combien(type) { return vil().batiments.filter((b) => b.type === type).length; }
-function maxDe(type) { return type === "hotel" ? 1 : niveauHotel(); }
+// Les défenses avancées s'ouvrent avec l'île Mère (baliste 3, piège 4, totem 5), une de plus par niveau (les pièges vont par deux)
+function maxDe(type) {
+  if (type === "hotel") return 1;
+  const nh = niveauHotel(), dq = BATIMENTS[type].debloque || 0;
+  if (nh < dq) return 0;
+  return dq ? (BATIMENTS[type].piege ? 2 : 1) * (nh - dq + 1) : nh;
+}
 function bonusEntrepot() { return 1 + 0.5 * vil().batiments.filter((b) => b.type === "entrepot").reduce((s, b) => s + b.niveau, 0); }
 function protection() { return Math.min(0.7, 0.12 * vil().batiments.filter((b) => b.type === "entrepot").reduce((s, b) => s + b.niveau, 0)); }
 // Production des fermes, calculée au moment où on la regarde

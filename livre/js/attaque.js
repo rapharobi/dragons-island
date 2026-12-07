@@ -125,6 +125,7 @@ function particules(pos, couleur, n, force = 1.5, vie = 0.7, taille = 0.07) {
   }
 }
 function projectile(dep, cible, degats, couleur, opts = {}) {
+  if (opts.type) (A.nbTirs || (A.nbTirs = {}))[opts.type] = (A.nbTirs[opts.type] || 0) + 1;
   const boule = A.muet ? { position: new T.Vector3() } : mesh(new T.IcosahedronGeometry(opts.gros ? 0.24 : 0.16, 1), mat(couleur, { e: couleur, ei: 1.3 }), false);
   boule.position.copy(dep); if (!A.muet) A.scene.add(boule);
   A.tirs.push({ boule, dep: dep.clone(), cible, degats, couleur, t: 0, duree: opts.duree || 0.45, type: opts.type, source: opts.source, arc: opts.arc ?? 0.6 });
@@ -185,7 +186,7 @@ function demarrer(ctx, dragons, opts, nom, v) {
   else if (opts.bastion) presenterBastion(opts);
 }
 function barres() {
-  for (const b of A.bats) { b.barre = barre3D(b.mur ? 1.6 : 1.2); b.barre.position.y = b.hautBarre || 2.8; b.g.add(b.barre); b.barre.visible = !b.mur; }
+  for (const b of A.bats) { b.barre = barre3D(b.mur ? 1.6 : 1.2); b.barre.position.y = b.hautBarre || 2.8; b.g.add(b.barre); b.barre.visible = !b.mur && !b.piege; }
   A.couvoir.barre = barre3D(3); A.couvoir.barre.position.y = A.couvoir.hautBarre; A.couvoir.g.add(A.couvoir.barre);
 }
 function presenter(ctx, dragons, opts, v, nom) {
@@ -356,10 +357,10 @@ function majBandeau() {
     el("button", { class: "btn petit", onclick: () => (A.defense ? finReplay(true) : finAttaque(true)) }, A.defense ? "Quitter" : "Retraite"));
 }
 function bilan() {
-  const tout = [...A.bats.filter((b) => !b.mur), A.couvoir];
+  const tout = [...A.bats.filter((b) => !b.mur && !b.piege), A.couvoir];
   const total = tout.reduce((s, b) => s + b.max, 0), fait = tout.reduce((s, b) => s + (b.max - Math.max(0, b.pv)), 0);
   const pct = Math.round((fait / total) * 100);
-  const detruits = A.bats.filter((b) => !b.mur && b.pv <= 0).length + (A.couvoir.pv <= 0 ? 1 : 0);
+  const detruits = A.bats.filter((b) => !b.mur && !b.piege && b.pv <= 0).length + (A.couvoir.pv <= 0 ? 1 : 0);
   const etoiles = (pct >= 50 ? 1 : 0) + (A.couvoir.pv <= 0 ? 1 : 0) + (detruits === tout.length ? 1 : 0);
   return { pct, etoiles, detruits, total: tout.length };
 }
@@ -461,7 +462,7 @@ function installerToucher() {
       let o = h.object; while (o && o.userData.cible === undefined) o = o.parent;
       if (!o) continue;
       const c = o.userData.cible === "couvoir" ? A.couvoir : A.bats[o.userData.cible];
-      if (c && c.pv > 0 && A.unites.length) { S.clic(); for (const u of A.unites) { u.cible = c; u.chemin = []; } particules(au(c.w, 2.6), 0xf2b544, 12, 2); return; }
+      if (c && c.pv > 0 && !c.piege && A.unites.length) { S.clic(); for (const u of A.unites) { u.cible = c; u.chemin = []; } particules(au(c.w, 2.6), 0xf2b544, 12, 2); return; }
       break;
     }
     // Sinon : poser le dragon choisi sur l'île touchée
@@ -593,6 +594,8 @@ function majUnite(u, dt, bats, ennemis, cam) {
     if (u.arrivee <= 0) { p.y = sol0 + u.alt; particules(au(p, 0.1), 0xb8a890, 10, 1.4); if (!u.vol) S.atterrir(Math.min(1, u.taille / 3)); u.anim.jouer(u.vol ? "vol" : "marche"); }
     return;
   }
+  // Pris dans un piège : il ne bouge plus et ne frappe plus
+  if (u.fige > 0) { u.fige -= dt; return; }
   u.lent = Math.max(0, u.lent - dt);
   u.rage = Math.max(0, (u.rage || 0) - dt); u.egide = Math.max(0, (u.egide || 0) - dt);
   if (u.rage > 0 && Math.random() < dt * 6) particules(au(u.m.position, u.haut * 0.6), 0xff3a3a, 1, 0.5, 0.5);
@@ -604,7 +607,7 @@ function majUnite(u, dt, bats, ennemis, cam) {
   if (ennemi) { if (u.cible !== ennemi) { u.cible = ennemi; u.chemin = []; } }
   else if (u.camp === "moi" && (!u.cible || u.cible.pv <= 0 || u.cible.m)) {
     let best = null, db = 1e9;
-    for (const c of bats) { if (c.mur) continue; const d = c.w.distanceTo(p) + (c === A.couvoir ? (A.bastion ? -5 : 3) : 0) + (zoneDe(c.w) === zoneDe(p) ? 0 : 6); if (d < db) { db = d; best = c; } }
+    for (const c of bats) { if (c.mur || c.piege) continue; const d = c.w.distanceTo(p) + (c === A.couvoir ? (A.bastion ? -5 : 3) : 0) + (zoneDe(c.w) === zoneDe(p) ? 0 : 6); if (d < db) { db = d; best = c; } }
     u.cible = best; u.chemin = [];
   } else if (u.camp === "eux" && (!u.cible || u.cible.pv <= 0 || u.cible.m && u.cible.m.position.distanceTo(u.garde) > 9)) u.cible = null;
   // Un mur le sépare de sa cible : il s'attaque à la porte (ou au mur le plus proche)
@@ -653,16 +656,19 @@ function avancer(u, vers, dt, d, pont) {
   u.anim.jouer(u.vol ? "vol" : "marche");
 }
 function majDefenses(dt, miens) {
-  const viser = (w, portee) => { let m = null, dm = portee; for (const u of miens) { if (u.arrivee > 0) continue; const d = u.m.position.distanceTo(w); if (d < dm) { dm = d; m = u; } } return m; };
+  const viser = (w, portee, vol) => { let m = null, dm = portee; for (const u of miens) { if (u.arrivee > 0 || vol && !u.vol) continue; const d = u.m.position.distanceTo(w); if (d < dm) { dm = d; m = u; } } return m; };
   for (const b of A.bats) {
-    const tr = BATIMENTS[b.type] && BATIMENTS[b.type].tour;
+    const def = BATIMENTS[b.type];
+    if (def && def.piege) { if (b.pv > 0) majPiege(b, def.piege, dt, miens); continue; }
+    const tr = def && def.tour;
     if (!tr || b.pv <= 0) continue;
     if (b.gel > 0) { b.gel -= dt; if (Math.random() < dt * 4) particules(au(b.w, 2.6), 0x9fe8ff, 1, 0.4, 0.6); continue; }
     b.recharge -= dt;
     if (b.recharge > 0) continue;
-    const u = viser(b.w, tr.portee * (1 + 0.08 * (b.nv - 1)) + 1.2);
+    const u = viser(b.w, tr.portee * (1 + 0.08 * (b.nv - 1)) + 1.2, tr.vol);
     if (!u) continue;
     b.recharge = tr.cadence;
+    if (tr.chaine) { eclair(b, u, tr, miens); continue; }
     projectile(b.w.clone().add(new T.Vector3(0, (b.g.userData.hauteurTir || 2.4) * b.g.scale.x, 0)), u, tr.degats * (1 + 0.35 * (b.nv - 1)) * (A.bastion ? (A.limite > 10 ? 0.7 : 0.85) * (A.doux || 1) : 1.3), tr.couleur, { type: b.type, duree: 0.55, arc: 0.9, gros: true });
   }
   if (A.couvoir.gel > 0) A.couvoir.gel -= dt;
@@ -676,6 +682,45 @@ function majDefenses(dt, miens) {
     t.recharge = 1.3;
     projectile(w, u, A.bastion ? (8 + 3 * A.n) * (A.doux || 1) : 12 + 6 * A.n, 0xffd27a, { type: "couvoir", duree: 0.5 });
   }
+}
+// Piège : se referme sur le premier dragon au sol qui passe, puis se réarme
+function majPiege(b, pg, dt, miens) {
+  b.arme = (b.arme || 0) - dt;
+  if (b.arme > 0) return;
+  for (const u of miens) {
+    if (u.vol || u.arrivee > 0 || u.fige > 0) continue;
+    if (Math.hypot(u.m.position.x - b.w.x, u.m.position.z - b.w.z) > pg.rayon) continue;
+    b.arme = pg.rearme; u.fige = pg.prise;
+    projectile(b.w.clone().add(new T.Vector3(0, 0.2, 0)), u, pg.degats * (1 + 0.3 * (b.nv - 1)) * (A.bastion ? 0.85 * (A.doux || 1) : 1.3), 0xb8b8c0, { type: "piege", duree: 0.05, arc: 0 });
+    if (!A.muet) { b.g.visible = true; particules(au(b.w, 0.3), 0xd8d8e0, 16, 1.8); S.impact("glace", true); }
+    break;
+  }
+}
+// Totem : l'éclair saute de dragon en dragon (4 au plus), un peu moins fort à chaque saut
+function eclair(b, u, tr, miens) {
+  const touches = [u];
+  while (touches.length < tr.chaine) {
+    const der = touches[touches.length - 1].m.position;
+    let m = null, dm = 3.4;
+    for (const v of miens) { if (v.arrivee > 0 || touches.includes(v)) continue; const d = v.m.position.distanceTo(der); if (d < dm) { dm = d; m = v; } }
+    if (!m) break;
+    touches.push(m);
+  }
+  const deg = tr.degats * (1 + 0.35 * (b.nv - 1)) * (A.bastion ? (A.limite > 10 ? 0.7 : 0.85) * (A.doux || 1) : 1.3);
+  let dep = b.w.clone().add(new T.Vector3(0, (b.g.userData.hauteurTir || 2.4) * b.g.scale.x, 0));
+  touches.forEach((v, i) => {
+    projectile(dep, v, deg * Math.pow(0.8, i), tr.couleur, { type: "totem", duree: 0.08 + i * 0.07, arc: 0 });
+    const vers = pointVise(v);
+    if (!A.muet) trait(dep, vers);
+    dep = vers;
+  });
+  S.impact("glace", true);
+}
+function trait(a, b) {
+  const pts = [];
+  for (let i = 0; i <= 6; i++) { const p = a.clone().lerp(b, i / 6); if (i && i < 6) p.add(new T.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5)); pts.push(p); }
+  const l = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0xeee0ff, transparent: true }));
+  A.scene.add(l); A.effets.push({ m: l, t: 0, vie: 0.28, fondu: true });
 }
 function majTirs(dt) {
   for (let i = A.tirs.length - 1; i >= 0; i--) {

@@ -258,6 +258,48 @@ function tour(k, type) {
   });
 }
 for (const t of Object.keys(COULEUR_TOUR)) F[t] = (k) => tour(k, t);
+// ---------- Défenses de l'île Mère 3 à 5 ----------
+// Baliste : un grand arc monté sur pivot, qui balaie le ciel
+F.baliste = (k) => {
+  const { n, m } = k;
+  k.cyl(0.7, 0.8, 0.28, m.socle, 0, 0, 0, 8);
+  k.cyl(0.18, 0.26, 0.75, n >= 3 ? m.mur : m.boisFonce, 0, 0.28, 0, 6);
+  if (n >= 2) for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.785; k.boite(0.08, 0.6, 0.08, m.boisFonce, Math.cos(a) * 0.32, 0.28, Math.sin(a) * 0.32, -a, 0.25); }
+  const tete = k.groupe(0, 1.1, 0);
+  const pose = (geo, ma, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new T.Mesh(geo, ma); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; tete.add(o); return o; };
+  pose(new T.BoxGeometry(0.16, 0.14, 1.35), m.bois, 0, 0, 0);
+  for (const s of [-1, 1]) pose(new T.BoxGeometry(0.8, 0.08, 0.1), n >= 3 ? m.metal : m.boisClair, s * 0.4, 0, 0.42, 0, s * 0.42, 0);
+  pose(new T.BoxGeometry(1.36, 0.02, 0.02), m.noir, 0, 0, 0.12);
+  pose(new T.ConeGeometry(0.06, 0.32, 4), m.metal, 0, 0, 0.82, Math.PI / 2, 0, 0);
+  if (n >= 4) pose(new T.BoxGeometry(0.34, 0.3, 0.06), m.or, 0, -0.1, -0.6);
+  if (n === 5) for (const s of [-1, 1]) pose(new T.ConeGeometry(0.05, 0.25, 4), m.or, s * 0.78, 0, 0.62, Math.PI / 2, 0, 0);
+  k.g.userData.hauteurTir = 1.15;
+  k.anims.push((t) => { tete.rotation.y = Math.sin(t * 0.45) * 0.7; tete.rotation.x = -0.15 + Math.sin(t * 0.3) * 0.08; });
+};
+// Piège : une mâchoire de fer posée au ras du sol
+F.piege = (k) => {
+  const { n, m } = k, dents = 10 + n * 2;
+  k.cyl(0.6, 0.66, 0.06, m.pierreFoncee, 0, 0, 0, 12);
+  k.fixe(new T.TorusGeometry(0.5, 0.05, 5, 18), m.metal, 0, 0.09, 0, Math.PI / 2, 0, 0);
+  for (let i = 0; i < dents; i++) { const a = (i / dents) * 6.28; k.fixe(new T.ConeGeometry(0.05, 0.22, 4), m.metal, Math.cos(a) * 0.5, 0.18, Math.sin(a) * 0.5, Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); }
+  k.boule(0.11, n >= 3 ? m.or : m.metal, 0, 0.1, 0);
+  k.g.userData.hauteurTir = 0.3;
+};
+// Totem : des blocs sculptés, un cristal d'orage au sommet
+F.totem = (k) => {
+  const { n, m } = k, h = 1.6 + n * 0.25;
+  const pierre = mat(0x5a4a7a, { r: 0.85 }), clair = mat(0x9a8ac0, { r: 0.7 });
+  k.cyl(0.6, 0.7, 0.25, m.socle, 0, 0, 0, 8);
+  const nb = n >= 3 ? 4 : 3;
+  for (let i = 0; i < nb; i++) { const y = 0.25 + i * (h / nb); k.cyl(0.34 - i * 0.04, 0.38 - i * 0.04, h / nb - 0.04, i % 2 ? clair : pierre, 0, y, 0, 6); k.boite(0.46 - i * 0.05, 0.08, 0.1, m.or, 0, y + h / nb / 2, 0.32 - i * 0.035); }
+  for (const s of [-1, 1]) k.boite(0.55, 0.1, 0.08, clair, s * 0.4, h * 0.72, 0, 0, s * 0.35);
+  const cm = mat(0xc8a8ff, { e: 0x9a6aff, ei: 1.4, r: 0.2 }), yc = 0.25 + h + 0.38;
+  const c = k.mobile(new T.OctahedronGeometry(0.22 + n * 0.02, 0), cm, false);
+  const l = k.lumiere(0xc8a8ff, 1, 3.5, 0, yc, 0);
+  const eclats = Array.from({ length: Math.min(4, n) }, () => k.mobile(new T.TetrahedronGeometry(0.06, 0), cm, false));
+  k.g.userData.hauteurTir = yc;
+  k.anims.push((t) => { c.position.set(0, yc + Math.sin(t * 3) * 0.06, 0); c.rotation.y = t * 2; l.intensity = 0.7 + Math.abs(Math.sin(t * 7)) * 0.6; eclats.forEach((e, i) => { const a = t * 2 + i * 1.57; e.position.set(Math.cos(a) * 0.42, yc + Math.sin(t * 4 + i) * 0.15, Math.sin(a) * 0.42); }); });
+};
 
 // Le bâtiment complet, prêt à poser
 export function modeleBatiment(type, niveau, elx) {

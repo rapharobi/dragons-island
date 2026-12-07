@@ -39,6 +39,9 @@ export function villageDe(adv, mageVoulu) {
   let reste = toursVoulues, k = 0;
   while (reste > 0 && k < 3 * nh) { const n = Math.min(nivT, Math.max(1, reste)); poser(["tourLave", "tourGivre", "tourEau"][k % 3], n, ELS[(k + Math.floor(k / 3)) % 3]); reste -= n; k++; }
   // Fermes et entrepôts
+  if (nh >= 3) for (let i = 0; i < nh - 2; i++) poser("baliste", nh - 2 + Math.floor(r() * 2));
+  if (nh >= 4) for (let i = 0; i < 2 * (nh - 3); i++) poser("piege", nh - 3 + Math.floor(r() * 2));
+  if (nh >= 5) poser("totem", 1 + Math.floor(r() * 2));
   for (const t of ["entrepot", "verger", "scierie", "carriere"]) { const nb = Math.max(1, Math.round(nh * (0.55 + r() * 0.45))); for (let i = 0; i < nb; i++) poser(t, Math.max(1, nh - Math.floor(r() * 2))); }
   // Dragons : autant que toi, du même niveau
   const l = [...e.dragons].sort((x, y) => y.niveau - x.niveau), nbD = borne(3, 12, l.length + Math.floor(r() * 3) - 1), top = l.slice(0, Math.max(1, nbD));
@@ -162,6 +165,7 @@ function ajouterBatiment(A, type, niveau, elx, w, rot, opts = {}) {
   const pv = BATIMENTS[type].pv * (1 + 0.3 * (niveau - 1)) * 1.3 * (opts.pv || 1);
   const b = { type, nv: niveau, g, pv, max: pv, recharge: Math.random(), w: w.clone(), ile: elx, element: opts.element === undefined ? elx : opts.element, chute: 0, rang: opts.rang || 0, hautBarre: 2.8 + niveau * 0.15 };
   g.userData.cible = A.bats.length;
+  if (BATIMENTS[type] && BATIMENTS[type].piege) { b.piege = true; g.visible = false; }
   A.bats.push(b);
   return b;
 }
@@ -229,7 +233,7 @@ export function construireBastion(q, s, et) {
         A.bats.push(b); an.segs.push(b);
       }
       // Une tour à chaque angle
-      const t = ajouterBatiment(A, ["tourLave", "tourGivre", "tourEau"][pays.elements.length === 3 ? i % 3 : pays.elements[i % 2] === "feu" ? 0 : pays.elements[i % 2] === "glace" ? 1 : 2], nivTours, pays.elements[i % pays.elements.length], p.clone(), ang, { rang, element: null });
+      const t = ajouterBatiment(A, rang === 1 && n >= 5 ? (i % 2 ? "totem" : "baliste") : ["tourLave", "tourGivre", "tourEau"][pays.elements.length === 3 ? i % 3 : pays.elements[i % 2] === "feu" ? 0 : pays.elements[i % 2] === "glace" ? 1 : 2], nivTours, pays.elements[i % pays.elements.length], p.clone(), ang, { rang, element: null });
       t.angle = true;
     });
     anneaux.push(an);
