@@ -11,6 +11,7 @@ import { gain, iris } from "./dynamo.js";
 import { ecranAccueil } from "./portail.js";
 import { notifier } from "./notifs.js";
 import "./meteo.js";
+import "./ciel.js";
 import * as Iles from "./iles.js";
 import * as Couvoir from "./couvoir.js";
 import * as Livre from "./grimoire.js";
